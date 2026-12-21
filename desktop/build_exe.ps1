@@ -24,15 +24,17 @@ Set-Location $root
   --clean `
   --onefile `
   --windowed `
-  --name 'PlaylistPort' `
-  --icon (Join-Path $PSScriptRoot 'playlistport.ico') `
+  --name 'ListFlow' `
+  --icon (Join-Path $PSScriptRoot 'listflow.ico') `
   --collect-all webview `
   --collect-all clr_loader `
   --collect-all pythonnet `
   --add-data 'index.html;web' `
   --add-data 'style.css;web' `
   --add-data 'tests.html;web' `
+  --add-data 'favicon.svg;web' `
+  --add-data 'logo.png;web' `
   --add-data 'js;web\js' `
   (Join-Path $PSScriptRoot 'main.py')
 
-Write-Output "Build complete: $(Join-Path $dist 'PlaylistPort.exe')"
+Write-Output "Build complete: $(Join-Path $dist 'ListFlow.exe')"

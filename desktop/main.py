@@ -52,14 +52,17 @@ def get_exe_dir() -> Path:
 
 
 def load_user_config() -> dict:
-    cfg_path = get_exe_dir() / "playlistport.config.json"
-    if not cfg_path.is_file():
-        return {}
-    try:
-        data = json.loads(cfg_path.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {}
-    except Exception:
-        return {}
+    exe_dir = get_exe_dir()
+    for name in ("listflow.config.json", "playlistport.config.json"):
+        cfg_path = exe_dir / name
+        if cfg_path.is_file():
+            try:
+                data = json.loads(cfg_path.read_text(encoding="utf-8"))
+                if isinstance(data, dict):
+                    return data
+            except Exception:
+                pass
+    return {}
 
 
 def is_allowed_target(raw_url: str) -> bool:
@@ -85,10 +88,11 @@ def find_free_port(preferred: int = 18765) -> int:
 
 def make_handler(web_root: Path, port: int):
     ssl_ctx = ssl.create_default_context()
-    # Ensure .js always maps to application/javascript on Windows registries where it may be text/plain
+    # Ensure .js and .svg always map to proper MIME types on Windows
     mimetypes.add_type("application/javascript; charset=utf-8", ".js")
     mimetypes.add_type("text/css; charset=utf-8", ".css")
     mimetypes.add_type("text/html; charset=utf-8", ".html")
+    mimetypes.add_type("image/svg+xml", ".svg")
 
     class PlaylistPortHandler(http.server.BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -233,7 +237,7 @@ def run_self_check():
     try:
         r_index = urllib.request.urlopen(f"{base}/", timeout=5)
         html = r_index.read().decode("utf-8")
-        assert r_index.status == 200 and "PlaylistPort" in html
+        assert r_index.status == 200 and "ListFlow" in html
 
         r_cfg = urllib.request.urlopen(f"{base}/js/config.js", timeout=5)
         cfg_txt = r_cfg.read().decode("utf-8")
@@ -279,7 +283,7 @@ def main():
     webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
 
     window = webview.create_window(
-        title="PlaylistPort · 歌单搬运工",
+        title="ListFlow · 乐流",
         url=url,
         width=1040,
         height=820,
