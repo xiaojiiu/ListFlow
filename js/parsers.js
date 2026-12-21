@@ -38,9 +38,31 @@ function extractId(link, patterns) {
   return null;
 }
 
+// 链接里直接找不到 ID 时，抓页面内容再找（短链跳转页、分享落地页等）
+async function findIdInPage(link, patterns) {
+  for (const wrap of PROXIES.slice(1)) {
+    try {
+      const res = await fetch(wrap(link));
+      if (!res.ok) continue;
+      const html = await res.text();
+      for (const re of patterns) {
+        const m = html.match(re);
+        if (m) return m[1];
+      }
+    } catch { /* 换下一个代理 */ }
+  }
+  return null;
+}
+
 export async function parseNetease(link) {
-  const id = extractId(link, [/[?&#]id=(\d+)/, /playlist\/(\d+)/]);
-  if (!id) throw new Error("没能从链接里找到网易云歌单 ID");
+  let id = extractId(link, [
+    /[?&#]id=(\d+)/,
+    /playlist\/(\d+)/,
+    /playlistId=(\d+)/,
+    /songlist\/(\d+)/,
+  ]);
+  if (!id) id = await findIdInPage(link, [/playlist[/?#][^"']*?id=(\d+)/, /"playlistId":(\d+)/, /playlist\/(\d+)/]);
+  if (!id) throw new Error("没能从链接里找到网易云歌单 ID，请确认分享的是歌单而不是单曲/专辑");
   const data = await fetchJson(`https://music.163.com/api/playlist/detail?id=${id}`);
   const result = data.result ?? data.playlist;
   if (!result?.tracks) throw new Error("歌单不存在或不是公开歌单");
@@ -57,8 +79,9 @@ export async function parseNetease(link) {
 }
 
 export async function parseQQ(link) {
-  const id = extractId(link, [/playlist\/(\d+)/, /[?&#]id=(\d+)/, /disstid=(\d+)/]);
-  if (!id) throw new Error("没能从链接里找到 QQ 音乐歌单 ID");
+  let id = extractId(link, [/playlist\/(\d+)/, /[?&#]id=(\d+)/, /disstid=(\d+)/, /taoge\/(\d+)/]);
+  if (!id) id = await findIdInPage(link, [/playlist\/(\d+)/, /disstid[=:](\d+)/, /"dissid":(\d+)/]);
+  if (!id) throw new Error("没能从链接里找到 QQ 音乐歌单 ID，请确认分享的是歌单而不是单曲/专辑");
   const api =
     "https://c.y.qq.com/qzone/fcg-bin/fcg_ucc_getcdinfo_byids_cp.fcg" +
     `?type=1&json=1&utf8=1&onlysong=0&disstid=${id}&format=json&g_tk=5381` +
@@ -79,13 +102,14 @@ export async function parseQQ(link) {
 }
 
 export async function parseKugou(link) {
-  const id = extractId(link, [
+  let id = extractId(link, [
     /special\/single\/(\d+)/,
     /plist\/list\/(\d+)/,
-    /[?&#](?:specialid|id)=(\d+)/,
+    /[?&#](?:specialid|id|global_collection_id)=(\d+)/,
     /\/(\d+)\.html/,
   ]);
-  if (!id) throw new Error("没能从链接里找到酷狗歌单 ID");
+  if (!id) id = await findIdInPage(link, [/specialid[=:](\d+)/, /special\/single\/(\d+)/, /"special_id":(\d+)/]);
+  if (!id) throw new Error("没能从链接里找到酷狗歌单 ID，请确认分享的是歌单而不是单曲/专辑");
   const songs = [];
   let name = "酷狗歌单";
   for (let page = 1; page <= 20; page++) {
