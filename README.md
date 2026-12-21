@@ -14,6 +14,17 @@
 - **导入到 Apple Music**：支持官方 **MusicKit JS v3** 一键授权写入资料库（需在 `js/config.js` 配置 `APPLE_DEVELOPER_TOKEN`），未配置时也支持一键复制直达与逐首搜索添加
 - 每首歌附带 Spotify / Apple Music / 酷狗搜索链接，方便手动核对与添加
 
+## Windows 桌面版（独立 `.exe`）
+
+不想部署网页或配置代理？可直接到本仓库 [Releases](https://github.com/xiaojiiu/playlistport/releases) 页面下载最新的 **`PlaylistPort.exe`**（单文件免安装，内置原生 Edge WebView2 窗口与本地高速代理，开箱支持网易云 / QQ 音乐 / 酷狗 / Apple Music 解析）。
+
+- 如需为桌面版配置 Spotify / Apple MusicKit / 网易云自建 API，可将同目录的 `playlistport.config.example.json` 复制为 `playlistport.config.json` 并填入对应字段，无需重新打包。
+- 本地从源码自行构建 `.exe`：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\desktop\build_exe.ps1
+```
+
 ## 本地预览与部署
 
 > 页面使用原生 ES Module（`<script type="module">`），**不能**直接通过 `file://` 双击打开 `index.html`，请通过本地静态服务器或 GitHub Pages 访问。
