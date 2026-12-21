@@ -194,6 +194,19 @@ export function extractUrl(text) {
 
 // 解析短链/分享链的最终跳转地址（163cn.tv、c.y.qq.com/base、t.kugou.com 等）
 async function resolveRedirect(url) {
+  // allorigins 的 /get 会返回跳转后的最终地址
+  try {
+    const res = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(url)}`);
+    if (res.ok) {
+      const data = await res.json();
+      const finalUrl = data.status?.url;
+      if (finalUrl && detectPlatform(finalUrl)) return finalUrl;
+      const m = String(data.contents ?? "").match(
+        /https?:\/\/(?:music\.163\.com|y\.qq\.com|www\.kugou\.com|m\.kugou\.com|music\.apple\.com)[^\s"'<>\\]+/,
+      );
+      if (m) return m[0].replaceAll("\\/", "/");
+    }
+  } catch { /* 继续下面的代理 */ }
   for (const wrap of PROXIES.slice(1)) {
     try {
       const res = await fetch(wrap(url), { redirect: "follow" });
