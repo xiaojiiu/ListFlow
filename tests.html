@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PlaylistPort · 自动化测试</title>
+<style>
+  body { font-family: ui-monospace, Consolas, monospace; background: #0f1115; color: #e8eaf0; padding: 24px; }
+  h1 { font-size: 20px; margin: 0 0 12px; }
+  #summary { padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; font-weight: bold; }
+  .pass { background: #143524; color: #5ce1a0; }
+  .fail { background: #3d181c; color: #ff7b7b; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { padding: 6px 10px; border-bottom: 1px solid #2a2e38; font-size: 13px; }
+  li.ok::before { content: "[PASS] "; color: #5ce1a0; }
+  li.err::before { content: "[FAIL] "; color: #ff7b7b; }
+</style>
+</head>
+<body>
+<h1>PlaylistPort Unit Tests</h1>
+<div id="summary">Running...</div>
+<ul id="results"></ul>
+
+<script type="module">
+import {
+  extractUrl,
+  detectPlatform,
+  isShortLink,
+  parseCsvRows,
+  parseTextContent,
+  parseNetease,
+  parseQQ,
+  parseLink,
+  splitArtistTitleFilename,
+  extractAppleSongs,
+} from "./js/parsers.js?v=8";
+import { toCsv, toText, toJson, safeFilename, kugouSearchUrl } from "./js/exporters.js?v=8";
+import { buildSpotifyQueries, savePendingPlaylist, consumePendingPlaylist } from "./js/spotify.js?v=8";
+
+const resultsEl = document.getElementById("results");
+const summaryEl = document.getElementById("summary");
+let passed = 0;
+let failed = 0;
+
+function assert(cond, msg) {
+  if (!cond) throw new Error(msg || "Assertion failed");
+}
+
+function assertEqual(actual, expected, msg) {
+  const a = JSON.stringify(actual);
+  const b = JSON.stringify(expected);
+  if (a !== b) throw new Error(`${msg || "Mismatch"}: expected ${b}, got ${a}`);
+}
+
+async function test(name, fn) {
+  const li = document.createElement("li");
+  try {
+    await fn();
+    passed++;
+    li.className = "ok";
+    li.textContent = name;
+  } catch (err) {
+    failed++;
+    li.className = "err";
+    li.textContent = `${name} -> ${err.message}`;
+  }
+  resultsEl.appendChild(li);
+}
+
+await test("extractUrl trims trailing Chinese and English punctuation", () => {
+  assertEqual(
+    extractUrl("分享歌单 https://y.qq.com/n/ryqq/playlist/7382629476! 快来听"),
+    "https://y.qq.com/n/ryqq/playlist/7382629476",
+  );
+  assertEqual(
+    extractUrl("分享《歌单》https://music.163.com/playlist?id=123456（来自网易云）"),
+    "https://music.163.com/playlist?id=123456",
+  );
+});
+
+await test("detectPlatform and isShortLink identify platforms and short links", () => {
+  assertEqual(detectPlatform("https://music.163.com/playlist?id=3778678"), "netease");
+  assertEqual(detectPlatform("https://163cn.tv/abc123"), "netease");
+  assertEqual(isShortLink("https://163cn.tv/abc123"), true);
+  assertEqual(isShortLink("https://music.163.com/playlist?id=3778678"), false);
+  assertEqual(detectPlatform("https://y.qq.com/n/ryqq/playlist/7382629476"), "qq");
+  assertEqual(detectPlatform("https://www.kugou.com/yy/special/single/12345.html"), "kugou");
+  assertEqual(detectPlatform("https://music.apple.com/us/playlist/x/pl.u-123"), "apple");
+  assertEqual(detectPlatform("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"), "spotify");
+});
+
+await test("parseCsvRows handles quoted fields, embedded commas, and escaped quotes", () => {
+  const csv = 'title,artist,album\r\n"稻香","周杰伦","魔杰座"\r\n"Me, Myself & I","G-Eazy","When It\'s Dark Out"\r\n"Hello ""World""","Artist, A","Album, 1"';
+  const rows = parseCsvRows(csv);
+  assertEqual(rows.length, 4);
+  assertEqual(rows[2], ["Me, Myself & I", "G-Eazy", "When It's Dark Out"]);
+  assertEqual(rows[3], ['Hello "World"', "Artist, A", "Album, 1"]);
+});
+
+await test("CSV export -> import round-trip preserves exact fields without quote corruption", () => {
+  const playlist = {
+    name: "测试歌单",
+    source: "测试",
+    songs: [
+      { title: "稻香", artist: "周杰伦", album: "魔杰座", sourceId: "" },
+      { title: "Me, Myself & I", artist: "G-Eazy", album: 'Album "1", Deluxe', sourceId: "" },
+    ],
+  };
+  const csv = toCsv(playlist);
+  assert(csv.startsWith("\uFEFF"), "CSV should include UTF-8 BOM");
+  const imported = parseTextContent(csv, "测试歌单.csv");
+  assertEqual(imported.songs.length, 2);
+  assertEqual(imported.songs[0], playlist.songs[0]);
+  assertEqual(imported.songs[1], playlist.songs[1]);
+});
+
+await test("Quoted CSV header row is properly skipped", () => {
+  const csv = '"title","artist","album"\n"稻香","周杰伦","魔杰座"';
+  const imported = parseTextContent(csv, "quoted_header.csv");
+  assertEqual(imported.songs.length, 1);
+  assertEqual(imported.songs[0].title, "稻香");
+});
+
+await test("TXT parsing preserves hyphenated titles/artists and commas inside titles", () => {
+  const txt = [
+    "夜曲 - 周杰伦",
+    "夜曲-周杰伦",
+    "Jay-Z - Empire State of Mind",
+    "Anti-Hero - Taylor Swift",
+    "Me, Myself & I - G-Eazy",
+    "24K-Magic",
+  ].join("\n");
+  const res = parseTextContent(txt, "sample_edge.txt");
+  assertEqual(res.name, "sample_edge");
+  assertEqual(res.songs.map((s) => [s.title, s.artist]), [
+    ["夜曲", "周杰伦"],
+    ["夜曲", "周杰伦"],
+    ["Jay-Z", "Empire State of Mind"],
+    ["Anti-Hero", "Taylor Swift"],
+    ["Me, Myself & I", "G-Eazy"],
+    ["24K-Magic", ""],
+  ]);
+});
+
+await test("Empty JSON list throws error consistently with empty TXT/CSV", () => {
+  let threw = false;
+  try {
+    parseTextContent("[]", "empty.json");
+  } catch (err) {
+    threw = /没解析出歌曲/.test(err.message);
+  }
+  assert(threw, "Expected empty JSON array to throw");
+});
+
+await test("safeFilename strips existing extension and sanitizes invalid chars", () => {
+  assertEqual(safeFilename("sample_edge.txt", "csv"), "sample_edge.csv");
+  assertEqual(safeFilename('a/b:c*d?"e<>|f', "txt"), "a_b_c_d__e___f.txt");
+  assertEqual(safeFilename("   ", "json"), "playlist.json");
+});
+
+await test("splitArtistTitleFilename keeps hyphenated Kugou artist names intact", () => {
+  assertEqual(splitArtistTitleFilename("Jay-Z - Empire State of Mind"), {
+    artist: "Jay-Z",
+    title: "Empire State of Mind",
+  });
+});
+
+await test("extractAppleSongs parses serialized-server-data JSON structure", () => {
+  const mockHtml = `
+    <html><head><meta property="og:title" content="Top Hits"></head><body>
+    <script type="application/json" id="serialized-server-data">
+      [{"data":{"sections":[{"items":[
+        {"id":"1001","title":"Cruel Summer","subtitleLinks":[{"title":"Taylor Swift"}],"tertiaryLinks":[{"title":"Lover"}],"trackNumber":1},
+        {"id":"1002","title":"Die With A Smile","artistName":"Lady Gaga & Bruno Mars","albumName":"Single","duration":251000}
+      ]}]}}]
+    <\/script></body></html>`;
+  const songs = extractAppleSongs(mockHtml);
+  assertEqual(songs.length, 2);
+  assertEqual(songs[0], { title: "Cruel Summer", artist: "Taylor Swift", album: "Lover", sourceId: "1001" });
+  assertEqual(songs[1], { title: "Die With A Smile", artist: "Lady Gaga & Bruno Mars", album: "Single", sourceId: "1002" });
+});
+
+await test("parseNetease rejects single song / album / artist URLs immediately", async () => {
+  for (const bad of [
+    "https://music.163.com/song?id=186016",
+    "https://music.163.com/#/song?id=186016",
+    "https://music.163.com/album?id=12345",
+  ]) {
+    let rejected = false;
+    try {
+      await parseNetease(bad);
+    } catch (err) {
+      rejected = /单曲|专辑/.test(err.message);
+    }
+    assert(rejected, `Should reject ${bad}`);
+  }
+});
+
+await test("parseQQ rejects songDetail / albumDetail URLs immediately", async () => {
+  let rejected = false;
+  try {
+    await parseQQ("https://y.qq.com/n/ryqq/songDetail/001abc");
+  } catch (err) {
+    rejected = /单曲|专辑/.test(err.message);
+  }
+  assert(rejected, "Should reject QQ songDetail URL");
+});
+
+await test("parseLink rejects non-URL input and invalid long domain rapidly without hanging", async () => {
+  const t0 = Date.now();
+  let err1 = "";
+  try { await parseLink("not a link"); } catch (e) { err1 = e.message; }
+  assert(/http/.test(err1), "Should reject plain text");
+
+  let err2 = "";
+  try { await parseLink("https://example.com/not-a-playlist-at-all-xyz"); } catch (e) { err2 = e.message; }
+  assert(/没认出/.test(err2), "Should reject unrecognized non-shortener domain");
+  assert(Date.now() - t0 < 1500, "Should fail fast without hanging");
+});
+
+await test("Spotify query builder handles empty artist and multi-artist songs", () => {
+  assertEqual(buildSpotifyQueries({ title: "晴天", artist: "周杰伦 / 费玉清" }), [
+    "track:晴天 artist:周杰伦",
+    "晴天 周杰伦",
+  ]);
+  assertEqual(buildSpotifyQueries({ title: "24K-Magic", artist: "" }), ["24K-Magic"]);
+});
+
+await test("Spotify pending playlist persistence round-trips via sessionStorage", () => {
+  const p = { name: "Demo", source: "文件", songs: [{ title: "A", artist: "B", album: "", sourceId: "" }] };
+  savePendingPlaylist(p);
+  assertEqual(consumePendingPlaylist(), p);
+  assertEqual(consumePendingPlaylist(), null);
+});
+
+await test("kugouSearchUrl and toText/toJson work cleanly", () => {
+  const s = { title: "晴天", artist: "周杰伦", album: "叶惠美", sourceId: "1" };
+  assert(kugouSearchUrl(s).includes("kugou.com"), "Valid kugou search url");
+  assertEqual(toText({ songs: [s] }), "晴天 - 周杰伦");
+  const j = JSON.parse(toJson({ name: "N", source: "S", songs: [s] }));
+  assertEqual(j.exportedBy, "PlaylistPort");
+  assertEqual(j.songs.length, 1);
+});
+
+summaryEl.textContent = `TOTAL: ${passed + failed} | PASS: ${passed} | FAIL: ${failed}`;
+summaryEl.className = failed === 0 ? "pass" : "fail";
+</script>
+</body>
+</html>
