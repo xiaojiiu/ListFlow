@@ -3,8 +3,9 @@
 
 const PROXIES = [
   (url) => url,
-  (url) => `https://corsproxy.io/?url=${encodeURIComponent(url)}`,
+  (url) => `https://cors.eu.org/${url}`,
   (url) => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
+  (url) => `https://api.codetabs.com/v1/proxy/?quest=${encodeURIComponent(url)}`,
 ];
 
 async function fetchJson(url) {
@@ -207,16 +208,18 @@ async function resolveRedirect(url) {
       if (m) return m[0].replaceAll("\\/", "/");
     }
   } catch { /* 继续下面的代理 */ }
-  for (const wrap of PROXIES.slice(1)) {
+  for (const wrap of PROXIES) {
     try {
       const res = await fetch(wrap(url), { redirect: "follow" });
-      if (res.url && res.url !== wrap(url)) {
-        const inner = decodeURIComponent(res.url.split("url=")[1] ?? "");
-        if (inner.startsWith("http")) return inner;
-      }
+      // 直接请求时 res.url 是跳转后的最终地址
+      if (wrap === PROXIES[0] && res.url && detectPlatform(res.url)) return res.url;
       const html = await res.text();
       const m = html.match(/https?:\/\/(?:music\.163\.com|y\.qq\.com|www\.kugou\.com|m\.kugou\.com|music\.apple\.com)[^\s"'<>\\]+/);
       if (m) return m[0].replaceAll("\\/", "/");
+      const idMatch = html.match(/playlist[^\s"'<>]{0,80}?[?&#]id=(\d+)/);
+      if (idMatch && /163cn|music\.163/.test(url)) {
+        return `https://music.163.com/playlist?id=${idMatch[1]}`;
+      }
     } catch { /* 换下一个代理 */ }
   }
   return url;
