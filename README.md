@@ -9,8 +9,9 @@
   - QQ 音乐、酷狗音乐、Apple Music 受浏览器跨域 / Referer / HTTPS 混合内容限制，建议配合内置的免费 Cloudflare Worker 代理（见下方配置）获得稳定解析
 - **文件导入**：完整支持 `txt`（`歌名 - 歌手`）、符合 RFC 4180 的 `csv`（含逗号/双引号转义/UTF-8 BOM）以及 `json`
 - **多格式导出**：导出 `txt` / `csv`（带 UTF-8 BOM，Excel 打开中文不乱码）/ `json`，或一键复制歌单文本
-- **迁移到网易云 / QQ 音乐 / 酷狗**：导出 TXT 后，在对应 App 的「导入歌单」里粘贴即可
+- **迁移到网易云 / QQ 音乐 / 酷狗**：支持**一键复制并跳转对应平台导入**；超过 200 首的大歌单自动提供 200 首分批一键复制；网易云还支持在配置自建 `NETEASE_API_BASE` 后**扫码一键写入歌单**
 - **导入到 Spotify**：官方 API 授权（Authorization Code + PKCE + `state` 防护），授权跳转后自动恢复歌单，支持 429 限流重试、先匹配再建单，并展示新歌单链接与未匹配曲目清单
+- **导入到 Apple Music**：支持官方 **MusicKit JS v3** 一键授权写入资料库（需在 `js/config.js` 配置 `APPLE_DEVELOPER_TOKEN`），未配置时也支持一键复制直达与逐首搜索添加
 - 每首歌附带 Spotify / Apple Music / 酷狗搜索链接，方便手动核对与添加
 
 ## 本地预览与部署
@@ -39,18 +40,19 @@ python3 -m http.server 8000
 
 不配置时，网易云公开歌单解析与本地文件导入/导出仍可正常使用。
 
-## 可选：Spotify 导入配置
+## 可选：各平台 API 直写配置（`js/config.js`）
 
-1. 到 [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) 创建应用
-2. 把本站地址加入应用的 Redirect URIs
-3. 把 Client ID 填入 `js/config.js` 的 `SPOTIFY_CLIENT_ID`
+- **Spotify**（`SPOTIFY_CLIENT_ID`）：在 [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) 创建应用，把本站地址加入 Redirect URIs，填入 Client ID
+- **Apple Music**（`APPLE_DEVELOPER_TOKEN`）：在 Apple Developer Program 签发 MusicKit Developer Token (JWT) 并填入即可启用官方 MusicKit JS v3 一键写入
+- **网易云扫码写入**（`NETEASE_API_BASE`）：部署一份**你自己控制的** `NeteaseCloudMusicApi` 服务地址并填入（为保护账号安全，不建议将登录 Cookie 发往第三方公共服务）
 
-不配置也不影响链接解析和文件导出。
+不配置以上 API 密钥也不影响歌单解析、一键复制跳转导入、200 首分批复制以及文件导出。
 
 ## 路线图
 
 - [ ] YouTube Music 导入
-- [ ] Apple Music 官方 MusicKit 导入（需付费开发者账号）
+- [x] Apple Music 官方 MusicKit 导入（配置 `APPLE_DEVELOPER_TOKEN` 启用）
+- [x] 网易云自建 API 扫码写入与大歌单分批一键复制
 - [ ] 歌单匹配结果人工校对界面
 - [ ] 浏览器扩展：一键抓取当前歌单
 

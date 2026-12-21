@@ -398,6 +398,11 @@ td:first-child { color: var(--muted); width: 42px; }
   padding: 16px;
 }
 .targetPanelHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
   margin-bottom: 12px;
 }
 .targetTitle {
@@ -408,6 +413,19 @@ td:first-child { color: var(--muted); width: 42px; }
   font-weight: 600;
 }
 .targetTitle svg { width: 20px; height: 20px; display: block; }
+.capBadge {
+  font-size: 11.5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+.capBadge.ready {
+  color: #5ce1a0;
+  border-color: rgba(49, 194, 124, 0.45);
+  background: rgba(49, 194, 124, 0.12);
+}
 
 .actionGroup {
   display: flex;
@@ -419,6 +437,106 @@ td:first-child { color: var(--muted); width: 42px; }
 
 .primaryTargetBtn {
   background: var(--target-color, var(--accent));
+}
+
+/* 大歌单分批一键复制 */
+.batchWrap {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #0e1118;
+  border: 1px solid var(--border);
+}
+.batchWrap[hidden] { display: none; }
+.batchLabel {
+  display: block;
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.batchButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.batchBtn {
+  padding: 7px 12px;
+  font-size: 12.5px;
+  font-weight: 500;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+.batchBtn.copied {
+  border-color: var(--accent2);
+  color: #5ce1a0;
+  background: rgba(49, 194, 124, 0.14);
+}
+
+/* 网易云扫码登录盒 */
+.qrBox {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: 10px;
+  background: #0e1118;
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.qrBox[hidden] { display: none; }
+.qrBox img {
+  border-radius: 8px;
+  background: #fff;
+  padding: 6px;
+}
+.qrInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+.qrStatus {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text);
+}
+.smallBtn {
+  padding: 6px 12px;
+  font-size: 12.5px;
+}
+
+/* 统一进度条 */
+.progressWrap {
+  margin-top: 12px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: #0e1118;
+  border: 1px solid var(--border);
+}
+.progressWrap[hidden] { display: none; }
+.progressTop {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--text);
+  margin-bottom: 7px;
+}
+.progressTrack {
+  height: 7px;
+  border-radius: 999px;
+  background: #1e2330;
+  overflow: hidden;
+}
+.progressBar {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: var(--target-color, var(--accent2));
+  transition: width 0.2s ease;
 }
 
 .guideList {
@@ -450,6 +568,13 @@ td:first-child { color: var(--muted); width: 42px; }
   max-height: 180px;
   overflow: auto;
   color: var(--muted);
+}
+.missedBox li {
+  margin-bottom: 4px;
+}
+.missedBox li a {
+  margin-left: 8px;
+  font-size: 12px;
 }
 
 .hint {

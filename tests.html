@@ -33,9 +33,19 @@ import {
   parseLink,
   splitArtistTitleFilename,
   extractAppleSongs,
-} from "./js/parsers.js?v=10";
-import { toCsv, toText, toJson, safeFilename, kugouSearchUrl } from "./js/exporters.js?v=10";
-import { buildSpotifyQueries, savePendingPlaylist, consumePendingPlaylist } from "./js/spotify.js?v=10";
+} from "./js/parsers.js?v=11";
+import {
+  toCsv,
+  toText,
+  toJson,
+  safeFilename,
+  kugouSearchUrl,
+  splitTextChunks,
+  platformSearchUrl,
+} from "./js/exporters.js?v=11";
+import { buildSpotifyQueries, savePendingPlaylist, consumePendingPlaylist } from "./js/spotify.js?v=11";
+import { buildAppleSearchTerms, buildApplePlaylistPayload } from "./js/apple.js?v=11";
+import { buildNeteaseSearchKeyword, saveNeteaseCookie, getSavedNeteaseCookie } from "./js/netease.js?v=11";
 
 const resultsEl = document.getElementById("results");
 const summaryEl = document.getElementById("summary");
@@ -241,6 +251,42 @@ await test("kugouSearchUrl and toText/toJson work cleanly", () => {
   const j = JSON.parse(toJson({ name: "N", source: "S", songs: [s] }));
   assertEqual(j.exportedBy, "PlaylistPort");
   assertEqual(j.songs.length, 1);
+});
+
+await test("splitTextChunks splits large playlists into 200-song batches cleanly", () => {
+  const songs = Array.from({ length: 450 }, (_, i) => ({ title: `Song ${i + 1}`, artist: `Artist ${i + 1}` }));
+  const chunks = splitTextChunks({ songs }, 200);
+  assertEqual(chunks.length, 3);
+  assertEqual([chunks[0].start, chunks[0].end, chunks[0].count], [1, 200, 200]);
+  assertEqual([chunks[1].start, chunks[1].end, chunks[1].count], [201, 400, 200]);
+  assertEqual([chunks[2].start, chunks[2].end, chunks[2].count], [401, 450, 50]);
+});
+
+await test("Apple MusicKit helpers build clean search terms and library playlist payload", () => {
+  assertEqual(buildAppleSearchTerms({ title: "晴天", artist: "周杰伦 / 费玉清" }), ["晴天 周杰伦", "晴天"]);
+  const payload = buildApplePlaylistPayload({ name: "测试", source: "QQ音乐" }, ["111", "222"]);
+  assertEqual(payload.attributes.name, "测试");
+  assertEqual(payload.relationships.tracks.data, [
+    { id: "111", type: "songs" },
+    { id: "222", type: "songs" },
+  ]);
+});
+
+await test("NetEase importer helpers build keywords and persist cookie in sessionStorage", () => {
+  assertEqual(buildNeteaseSearchKeyword({ title: "晴天", artist: "周杰伦 / 费玉清" }), "晴天 周杰伦");
+  saveNeteaseCookie("MUSIC_U=test");
+  assertEqual(getSavedNeteaseCookie(), "MUSIC_U=test");
+  saveNeteaseCookie("");
+  assertEqual(getSavedNeteaseCookie(), "");
+});
+
+await test("platformSearchUrl returns valid search URLs for all 5 platforms", () => {
+  const s = { title: "晴天", artist: "周杰伦" };
+  assert(platformSearchUrl("spotify", s).includes("open.spotify.com"));
+  assert(platformSearchUrl("apple", s).includes("music.apple.com"));
+  assert(platformSearchUrl("netease", s).includes("music.163.com"));
+  assert(platformSearchUrl("qq", s).includes("y.qq.com"));
+  assert(platformSearchUrl("kugou", s).includes("kugou.com"));
 });
 
 summaryEl.textContent = `TOTAL: ${passed + failed} | PASS: ${passed} | FAIL: ${failed}`;
