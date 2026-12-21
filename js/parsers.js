@@ -154,8 +154,41 @@ function extractAppleSongs(html) {
   return songs;
 }
 
-export async function parseLink(link) {
-  const platform = detectPlatform(link);
+// 从分享文本里提取链接（App 分享常带一段文案 + 链接）
+export function extractUrl(text) {
+  const m = String(text).match(/https?:\/\/[^\s"'<>，。；、）】]+/);
+  return m ? m[0] : String(text).trim();
+}
+
+// 解析短链/分享链的最终跳转地址（163cn.tv、c.y.qq.com/base、t.kugou.com 等）
+async function resolveRedirect(url) {
+  for (const wrap of PROXIES.slice(1)) {
+    try {
+      const res = await fetch(wrap(url), { redirect: "follow" });
+      if (res.url && res.url !== wrap(url)) {
+        const inner = decodeURIComponent(res.url.split("url=")[1] ?? "");
+        if (inner.startsWith("http")) return inner;
+      }
+      const html = await res.text();
+      const m = html.match(/https?:\/\/(?:music\.163\.com|y\.qq\.com|www\.kugou\.com|m\.kugou\.com|music\.apple\.com)[^\s"'<>\\]+/);
+      if (m) return m[0].replaceAll("\\/", "/");
+    } catch { /* 换下一个代理 */ }
+  }
+  return url;
+}
+
+export async function parseLink(input) {
+  let link = extractUrl(input);
+  let platform = detectPlatform(link);
+  // 短链或无法识别时，先跟随跳转拿到真实歌单地址再判断
+  const looksShort = /163cn\.tv|c\.y\.qq\.com\/base|t\.kugou\.com|m\.kugou\.com\/share|y\.qq\.com\/.*__=/.test(link);
+  if (!platform || looksShort) {
+    const resolved = await resolveRedirect(link);
+    if (detectPlatform(resolved)) {
+      link = resolved;
+      platform = detectPlatform(link);
+    }
+  }
   if (platform === "netease") return parseNetease(link);
   if (platform === "qq") return parseQQ(link);
   if (platform === "kugou") return parseKugou(link);
@@ -163,7 +196,7 @@ export async function parseLink(link) {
   if (platform === "spotify") {
     throw new Error("Spotify 歌单请用下方「导入到 Spotify」授权后迁移，或先导出为文件");
   }
-  throw new Error("暂时只支持网易云、QQ 音乐、酷狗、Apple Music 的公开歌单链接");
+  throw new Error("没认出这个链接，暂时只支持网易云、QQ 音乐、酷狗、Apple Music 的公开歌单分享链接");
 }
 
 // 从文本/文件内容解析歌曲列表，支持 "歌名 - 歌手"、CSV、JSON
