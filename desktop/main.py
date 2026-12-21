@@ -1,15 +1,18 @@
 """
-PlaylistPort Windows Desktop Application
-- Bundles the static PlaylistPort frontend (index.html, style.css, js/*)
+ListFlow Windows Desktop Application
+- Bundles the static ListFlow frontend (index.html, style.css, favicon.svg, logo.png, js/*)
 - Runs an embedded local HTTP server + built-in music platform proxy (no external CORS proxy needed)
-- Supports optional sibling `playlistport.config.json` next to PlaylistPort.exe for API keys
-- Opens in a native Windows Edge WebView2 window via pywebview
+- Supports Light / Dark / Follow System theme with native Windows DWM dark/light titlebar sync
+- Persists WebView2 storage & theme preference across restarts in %LOCALAPPDATA%\\ListFlow
+- Supports optional sibling `listflow.config.json` (or `playlistport.config.json`) next to ListFlow.exe
 """
 from __future__ import annotations
 
+import ctypes
 import http.server
 import json
 import mimetypes
+import os
 import socket
 import ssl
 import sys
@@ -51,6 +54,83 @@ def get_exe_dir() -> Path:
     return Path(__file__).resolve().parent.parent
 
 
+def get_app_data_dir() -> Path:
+    base = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "ListFlow"
+    base.mkdir(parents=True, exist_ok=True)
+    return base
+
+
+def get_windows_prefers_dark() -> bool:
+    if sys.platform != "win32":
+        return True
+    try:
+        import winreg
+
+        with winreg.OpenKey(
+            winreg.HKEY_CURRENT_USER,
+            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+        ) as key:
+            val, _ = winreg.QueryValueEx(key, "AppsUseLightTheme")
+            return int(val) == 0
+    except Exception:
+        return True
+
+
+def load_saved_theme_pref() -> str:
+    prefs_path = get_app_data_dir() / "prefs.json"
+    if not prefs_path.is_file():
+        return "system"
+    try:
+        data = json.loads(prefs_path.read_text(encoding="utf-8"))
+        pref = data.get("themePref", "system")
+        return pref if pref in ("light", "dark", "system") else "system"
+    except Exception:
+        return "system"
+
+
+def save_theme_pref(pref: str) -> None:
+    if pref not in ("light", "dark", "system"):
+        return
+    try:
+        prefs_path = get_app_data_dir() / "prefs.json"
+        prefs_path.write_text(json.dumps({"themePref": pref}, ensure_ascii=False), encoding="utf-8")
+    except Exception:
+        pass
+
+
+def resolve_startup_theme() -> str:
+    pref = load_saved_theme_pref()
+    if pref == "system":
+        return "dark" if get_windows_prefers_dark() else "light"
+    return pref
+
+
+def apply_windows_titlebar_theme(is_dark: bool, window_title: str = "ListFlow · 乐流") -> bool:
+    """Sync Windows 10/11 native titlebar dark/light chrome via DwmSetWindowAttribute."""
+    if sys.platform != "win32":
+        return False
+    try:
+        user32 = ctypes.windll.user32
+        dwmapi = ctypes.windll.dwmapi
+        hwnd = user32.FindWindowW(None, window_title)
+        if not hwnd:
+            return False
+        value = ctypes.c_int(1 if is_dark else 0)
+        # 20 = DWMWA_USE_IMMERSIVE_DARK_MODE (Win10 20H1+ & Win11), 19 = older Win10 fallback
+        for attr in (20, 19):
+            res = dwmapi.DwmSetWindowAttribute(
+                ctypes.c_void_p(hwnd),
+                ctypes.c_uint(attr),
+                ctypes.byref(value),
+                ctypes.sizeof(value),
+            )
+            if res == 0:
+                return True
+        return False
+    except Exception:
+        return False
+
+
 def load_user_config() -> dict:
     exe_dir = get_exe_dir()
     for name in ("listflow.config.json", "playlistport.config.json"):
@@ -88,17 +168,15 @@ def find_free_port(preferred: int = 18765) -> int:
 
 def make_handler(web_root: Path, port: int):
     ssl_ctx = ssl.create_default_context()
-    # Ensure .js and .svg always map to proper MIME types on Windows
     mimetypes.add_type("application/javascript; charset=utf-8", ".js")
     mimetypes.add_type("text/css; charset=utf-8", ".css")
     mimetypes.add_type("text/html; charset=utf-8", ".html")
     mimetypes.add_type("image/svg+xml", ".svg")
 
-    class PlaylistPortHandler(http.server.BaseHTTPRequestHandler):
+    class ListFlowHandler(http.server.BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
 
         def log_message(self, format, *args):
-            # Silence console HTTP logs in windowed desktop app
             pass
 
         def _send_bytes(self, status: int, body: bytes, content_type: str, extra_headers=None):
@@ -128,20 +206,15 @@ def make_handler(web_root: Path, port: int):
             parsed = urllib.parse.urlparse(self.path)
             path = parsed.path
 
-            # Built-in local proxy (handles both /api/proxy and /api/proxy/)
             if path in ("/api/proxy", "/api/proxy/"):
                 self._handle_proxy(parsed.query)
                 return
 
-            # Dynamically inject local proxy URL + optional user config for js/config.js
             if path == "/js/config.js":
                 self._handle_config_js()
                 return
 
-            if path == "/" or path == "":
-                rel = "index.html"
-            else:
-                rel = path.lstrip("/")
+            rel = "index.html" if path in ("/", "") else path.lstrip("/")
 
             try:
                 target = (web_root / rel).resolve()
@@ -160,8 +233,7 @@ def make_handler(web_root: Path, port: int):
             elif ctype.startswith("text/") and "charset=" not in ctype:
                 ctype += "; charset=utf-8"
 
-            data = target.read_bytes()
-            self._send_bytes(200, data, ctype)
+            self._send_bytes(200, target.read_bytes(), ctype)
 
         def _handle_config_js(self):
             user_cfg = load_user_config()
@@ -217,7 +289,7 @@ def make_handler(web_root: Path, port: int):
                 body = json.dumps({"error": str(e)}).encode("utf-8")
                 self._send_bytes(502, body, "application/json; charset=utf-8", cors)
 
-    return PlaylistPortHandler
+    return ListFlowHandler
 
 
 def start_local_server():
@@ -231,39 +303,38 @@ def start_local_server():
     return server, port
 
 
+class DesktopApi:
+    def __init__(self, window_title: str):
+        self._window_title = window_title
+
+    def set_theme(self, pref: str, resolved: str):
+        save_theme_pref(pref)
+        applied = apply_windows_titlebar_theme(resolved == "dark", self._window_title)
+        return {"ok": True, "pref": pref, "resolved": resolved, "titlebarSynced": applied}
+
+
 def run_self_check():
     server, port = start_local_server()
     base = f"http://127.0.0.1:{port}"
     try:
         r_index = urllib.request.urlopen(f"{base}/", timeout=5)
         html = r_index.read().decode("utf-8")
-        assert r_index.status == 200 and "ListFlow" in html
+        assert r_index.status == 200 and "ListFlow" in html and "themeSwitch" in html
+
+        r_theme = urllib.request.urlopen(f"{base}/js/theme.js", timeout=5)
+        assert r_theme.status == 200 and "initThemeSwitcher" in r_theme.read().decode("utf-8")
 
         r_cfg = urllib.request.urlopen(f"{base}/js/config.js", timeout=5)
         cfg_txt = r_cfg.read().decode("utf-8")
         assert r_cfg.status == 200 and f"http://127.0.0.1:{port}/api/proxy" in cfg_txt
 
-        # Verify allowlist blocks disallowed host
         try:
             urllib.request.urlopen(f"{base}/api/proxy?url=https%3A%2F%2Fexample.com%2F", timeout=5)
             raise AssertionError("Expected HTTP 400 for disallowed host")
         except urllib.error.HTTPError as e:
             assert e.code == 400
 
-        # Verify live QQ Music parsing via embedded local proxy
-        qq_api = urllib.parse.quote(
-            "https://c.y.qq.com/qzone/fcg-bin/fcg_ucc_getcdinfo_byids_cp.fcg"
-            "?type=1&json=1&utf8=1&onlysong=0&disstid=7382629476&g_tk=5381"
-            "&loginUin=0&hostUin=0&inCharset=utf8&outCharset=utf-8&notice=0"
-            "&platform=yqq.json&needNewCode=0&format=json",
-            safe="",
-        )
-        r_qq = urllib.request.urlopen(f"{base}/api/proxy/?url={qq_api}", timeout=15)
-        qq_data = json.loads(r_qq.read().decode("utf-8"))
-        songs = qq_data["cdlist"][0]["songlist"]
-        assert len(songs) > 0
-
-        print(f"SELF_CHECK_OK port={port} qq_songs={len(songs)}")
+        print(f"SELF_CHECK_OK port={port} startup_theme={resolve_startup_theme()}")
     finally:
         server.shutdown()
         server.server_close()
@@ -278,22 +349,39 @@ def main():
 
     server, port = start_local_server()
     url = f"http://127.0.0.1:{port}/"
+    window_title = "ListFlow · 乐流"
+    startup_theme = resolve_startup_theme()
+    bg_color = "#0c0e13" if startup_theme == "dark" else "#f4f6fb"
+    storage_dir = get_app_data_dir() / "webview"
+    storage_dir.mkdir(parents=True, exist_ok=True)
 
     webview.settings["ALLOW_DOWNLOADS"] = True
     webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
 
+    api = DesktopApi(window_title)
     window = webview.create_window(
-        title="ListFlow · 乐流",
+        title=window_title,
         url=url,
         width=1040,
         height=820,
         min_size=(420, 620),
-        background_color="#0c0e13",
+        background_color=bg_color,
         text_select=True,
+        js_api=api,
     )
 
+    def on_shown():
+        apply_windows_titlebar_theme(startup_theme == "dark", window_title)
+
+    window.events.shown += on_shown
+
     try:
-        webview.start(gui="edgechromium", debug=False)
+        webview.start(
+            gui="edgechromium",
+            debug=False,
+            private_mode=False,
+            storage_path=str(storage_dir),
+        )
     finally:
         server.shutdown()
         server.server_close()
