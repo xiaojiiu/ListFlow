@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PlaylistPort · 歌单搬运工</title>
+<meta name="description" content="网易云音乐、QQ音乐、Spotify 歌单互导工具">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>🎵 PlaylistPort</h1>
+  <p class="sub">歌单搬运工 · 网易云 / QQ音乐 / Spotify 互导</p>
+</header>
+
+<main>
+  <section class="card">
+    <h2>1. 导入歌单</h2>
+    <div class="row">
+      <input id="linkInput" type="text" placeholder="粘贴网易云或 QQ 音乐的公开歌单链接…">
+      <button id="parseBtn">解析歌单</button>
+    </div>
+    <div class="row small">
+      <label class="fileLabel">或上传文件（txt / csv / json）
+        <input id="fileInput" type="file" accept=".txt,.csv,.json" hidden>
+      </label>
+      <button id="demoBtn" class="ghost">试试示例歌单</button>
+    </div>
+    <p id="status" class="status"></p>
+  </section>
+
+  <section class="card" id="resultCard" hidden>
+    <h2>2. 歌单内容 <span id="playlistMeta" class="meta"></span></h2>
+    <div class="tableWrap">
+      <table>
+        <thead><tr><th>#</th><th>歌名</th><th>歌手</th><th>专辑</th><th></th></tr></thead>
+        <tbody id="songBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" id="exportCard" hidden>
+    <h2>3. 导出 / 迁移</h2>
+    <div class="row wrap">
+      <button data-export="txt">导出 TXT</button>
+      <button data-export="csv">导出 CSV</button>
+      <button data-export="json">导出 JSON</button>
+      <button id="copyBtn" class="ghost">复制歌单文本</button>
+    </div>
+    <div class="row wrap">
+      <button id="spotifyBtn" class="spotify">导入到 Spotify</button>
+      <span class="hint">Spotify 导入需先在 js/config.js 填入你自己的 Client ID（见 README）</span>
+    </div>
+    <p class="hint">迁移到网易云 / QQ 音乐：导出 TXT 后，在对应 App 的「导入歌单」里粘贴文本即可。</p>
+  </section>
+</main>
+
+<footer>
+  <p>PlaylistPort · 开源歌单迁移工具 · 仅解析公开歌单，不收集任何账号信息</p>
+</footer>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

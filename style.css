@@ -1,0 +1,57 @@
+:root {
+  --bg: #0f1115;
+  --card: #1a1d24;
+  --text: #e8eaf0;
+  --muted: #9aa3b2;
+  --accent: #e60026;
+  --accent2: #31c27c;
+  --border: #2a2e38;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+header { text-align: center; padding: 40px 16px 8px; }
+header h1 { margin: 0; font-size: 34px; }
+.sub { color: var(--muted); margin: 6px 0 0; }
+main { max-width: 860px; margin: 0 auto; padding: 20px 16px 40px; }
+.card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 14px; padding: 20px; margin-bottom: 16px;
+}
+.card h2 { margin: 0 0 14px; font-size: 17px; }
+.meta { color: var(--muted); font-size: 13px; font-weight: normal; }
+.row { display: flex; gap: 10px; align-items: center; }
+.row.wrap { flex-wrap: wrap; margin-bottom: 10px; }
+.row.small { margin-top: 10px; }
+input[type="text"] {
+  flex: 1; padding: 11px 14px; border-radius: 9px;
+  border: 1px solid var(--border); background: #12141a; color: var(--text);
+  font-size: 14px; outline: none;
+}
+input[type="text"]:focus { border-color: var(--accent); }
+button {
+  padding: 11px 18px; border: none; border-radius: 9px; cursor: pointer;
+  background: var(--accent); color: #fff; font-size: 14px; font-weight: 600;
+}
+button:hover { filter: brightness(1.12); }
+button:disabled { opacity: .5; cursor: wait; }
+button.ghost { background: transparent; border: 1px solid var(--border); color: var(--text); }
+button.spotify { background: #1db954; }
+.fileLabel {
+  padding: 10px 16px; border: 1px dashed var(--border); border-radius: 9px;
+  cursor: pointer; font-size: 14px; color: var(--muted);
+}
+.fileLabel:hover { color: var(--text); border-color: var(--muted); }
+.status { min-height: 20px; color: var(--muted); font-size: 14px; margin: 12px 0 0; }
+.status.error { color: #ff6b6b; }
+.status.ok { color: var(--accent2); }
+.tableWrap { max-height: 420px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); }
+th { color: var(--muted); font-weight: 500; position: sticky; top: 0; background: var(--card); }
+td:first-child { color: var(--muted); width: 44px; }
+td a { color: var(--accent2); text-decoration: none; font-size: 13px; }
+.hint { color: var(--muted); font-size: 13px; }
+footer { text-align: center; color: var(--muted); font-size: 13px; padding-bottom: 32px; }
