@@ -33,9 +33,9 @@ import {
   parseLink,
   splitArtistTitleFilename,
   extractAppleSongs,
-} from "./js/parsers.js?v=8";
-import { toCsv, toText, toJson, safeFilename, kugouSearchUrl } from "./js/exporters.js?v=8";
-import { buildSpotifyQueries, savePendingPlaylist, consumePendingPlaylist } from "./js/spotify.js?v=8";
+} from "./js/parsers.js?v=9";
+import { toCsv, toText, toJson, safeFilename, kugouSearchUrl } from "./js/exporters.js?v=9";
+import { buildSpotifyQueries, savePendingPlaylist, consumePendingPlaylist } from "./js/spotify.js?v=9";
 
 const resultsEl = document.getElementById("results");
 const summaryEl = document.getElementById("summary");
@@ -170,6 +170,7 @@ await test("extractAppleSongs parses serialized-server-data JSON structure", () 
     <html><head><meta property="og:title" content="Top Hits"></head><body>
     <script type="application/json" id="serialized-server-data">
       [{"data":{"sections":[{"items":[
+        {"id":"pl-header","title":"Top Hits","subtitleLinks":[{"title":"Apple Music Hits"}]},
         {"id":"1001","title":"Cruel Summer","subtitleLinks":[{"title":"Taylor Swift"}],"tertiaryLinks":[{"title":"Lover"}],"trackNumber":1},
         {"id":"1002","title":"Die With A Smile","artistName":"Lady Gaga & Bruno Mars","albumName":"Single","duration":251000}
       ]}]}}]
