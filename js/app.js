@@ -1,4 +1,4 @@
-import { parseLink, parseTextContent } from "./parsers.js?v=8";
+import { parseLink, parseTextContent } from "./parsers.js?v=9";
 import {
   toText,
   toCsv,
@@ -8,13 +8,13 @@ import {
   spotifySearchUrl,
   appleSearchUrl,
   kugouSearchUrl,
-} from "./exporters.js?v=8";
+} from "./exporters.js?v=9";
 import {
   spotifyConfigured,
   handleSpotifyCallback,
   importToSpotify,
   consumePendingPlaylist,
-} from "./spotify.js?v=8";
+} from "./spotify.js?v=9";
 
 const $ = (id) => document.getElementById(id);
 let current = null;

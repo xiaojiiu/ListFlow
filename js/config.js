@@ -6,4 +6,4 @@ export const SPOTIFY_CLIENT_ID = "";
 // 可选：自建代理地址（见 worker/proxy.js，可免费部署到 Cloudflare Workers）
 // 例如 "https://playlistport-proxy.your-name.workers.dev"（末尾不加斜杠）。
 // 配置后可稳定解析 QQ 音乐（自动注入 Referer）、酷狗音乐（HTTPS 转发）和 Apple Music。
-export const PROXY_BASE_URL = "";
+export const PROXY_BASE_URL = "https://playlistport-proxy.13069967601.workers.dev";

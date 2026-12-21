@@ -1,6 +1,6 @@
 // 歌单链接识别与各平台公开歌单解析
 // 统一歌曲结构: { title, artist, album, sourceId }
-import { PROXY_BASE_URL } from "./config.js?v=8";
+import { PROXY_BASE_URL } from "./config.js?v=9";
 
 const REQUEST_TIMEOUT_MS = 10000;
 const SHORT_LINK_RE =
@@ -251,7 +251,7 @@ export async function parseQQ(link) {
   // 优先走自建代理（自动注入 Referer: https://y.qq.com/）
   const custom = getProxyBase();
   if (custom) {
-    const res = await fetchWithTimeout(`${custom}/?url=${encodeURIComponent(`${apiBase}&format=json`)}`, {}, 12000);
+    const res = await fetchWithTimeout(`${custom}/?url=${encodeURIComponent(`${apiBase}&format=json`)}`, {}, 15000);
     if (res.ok) data = await res.json();
   }
 
@@ -410,7 +410,13 @@ export function extractAppleSongs(html) {
             node.albumName ||
             (Array.isArray(node.tertiaryLinks) ? node.tertiaryLinks[0]?.title : "") ||
             "";
-          if (artist && (node.trackNumber != null || node.duration != null || node.contentDescriptor?.kind === "song" || node.subtitleLinks)) {
+          if (
+            artist &&
+            (node.trackNumber != null ||
+              node.duration != null ||
+              node.contentDescriptor?.kind === "song" ||
+              node.contentDescriptor?.kind === "musicVideo")
+          ) {
             pushSong(node.title, artist, album, node.id ?? node.contentDescriptor?.identifiers?.storeAdamID ?? "");
           }
         }
@@ -451,7 +457,7 @@ export async function parseApple(link) {
   if (!id) throw new Error("没能从链接里找到 Apple Music 歌单 ID");
   let html = "";
   try {
-    html = await fetchText(link, 12000);
+    html = await fetchText(link, 15000);
   } catch {
     html = "";
   }
@@ -466,7 +472,7 @@ export async function parseApple(link) {
   const titleTag = html.match(/<title>([^<|]+)/i);
   const rawName = ogTitle?.[1] ?? titleTag?.[1] ?? "";
   const cleanedName = decodeHtmlEntities(rawName)
-    .replace(/\s*[-–—]\s*Apple\s*Music.*$/i, "")
+    .replace(/\s*(?:[-–—]|on)\s*Apple\s*Music.*$/i, "")
     .replace(/^\u200E+/, "")
     .trim();
   const name =
