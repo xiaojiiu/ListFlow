@@ -4,17 +4,19 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ListFlow · 自动化测试</title>
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=12">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=13">
 <style>
-  body { font-family: ui-monospace, Consolas, monospace; background: #0f1115; color: #e8eaf0; padding: 24px; }
+  :root { --bg: #0f1115; --text: #e8eaf0; --border: #2a2e38; --pass-bg: #143524; --pass-fg: #5ce1a0; --fail-bg: #3d181c; --fail-fg: #ff7b7b; }
+  :root[data-theme="light"] { --bg: #f4f6fb; --text: #0f172a; --border: #e2e8f0; --pass-bg: #dcfce7; --pass-fg: #15803d; --fail-bg: #fee2e2; --fail-fg: #dc2626; }
+  body { font-family: ui-monospace, Consolas, monospace; background: var(--bg); color: var(--text); padding: 24px; }
   h1 { font-size: 20px; margin: 0 0 12px; }
   #summary { padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; font-weight: bold; }
-  .pass { background: #143524; color: #5ce1a0; }
-  .fail { background: #3d181c; color: #ff7b7b; }
+  .pass { background: var(--pass-bg); color: var(--pass-fg); }
+  .fail { background: var(--fail-bg); color: var(--fail-fg); }
   ul { list-style: none; padding: 0; margin: 0; }
-  li { padding: 6px 10px; border-bottom: 1px solid #2a2e38; font-size: 13px; }
-  li.ok::before { content: "[PASS] "; color: #5ce1a0; }
-  li.err::before { content: "[FAIL] "; color: #ff7b7b; }
+  li { padding: 6px 10px; border-bottom: 1px solid var(--border); font-size: 13px; }
+  li.ok::before { content: "[PASS] "; color: var(--pass-fg); }
+  li.err::before { content: "[FAIL] "; color: var(--fail-fg); }
 </style>
 </head>
 <body>
@@ -34,7 +36,7 @@ import {
   parseLink,
   splitArtistTitleFilename,
   extractAppleSongs,
-} from "./js/parsers.js?v=12";
+} from "./js/parsers.js?v=13";
 import {
   toCsv,
   toText,
@@ -43,10 +45,11 @@ import {
   kugouSearchUrl,
   splitTextChunks,
   platformSearchUrl,
-} from "./js/exporters.js?v=12";
-import { buildSpotifyQueries, savePendingPlaylist, consumePendingPlaylist } from "./js/spotify.js?v=12";
-import { buildAppleSearchTerms, buildApplePlaylistPayload } from "./js/apple.js?v=12";
-import { buildNeteaseSearchKeyword, saveNeteaseCookie, getSavedNeteaseCookie } from "./js/netease.js?v=12";
+} from "./js/exporters.js?v=13";
+import { buildSpotifyQueries, savePendingPlaylist, consumePendingPlaylist } from "./js/spotify.js?v=13";
+import { buildAppleSearchTerms, buildApplePlaylistPayload } from "./js/apple.js?v=13";
+import { buildNeteaseSearchKeyword, saveNeteaseCookie, getSavedNeteaseCookie } from "./js/netease.js?v=13";
+import { resolveTheme, normalizeThemePref, applyTheme, getThemePref, THEME_STORAGE_KEY } from "./js/theme.js?v=13";
 
 const resultsEl = document.getElementById("results");
 const summaryEl = document.getElementById("summary");
@@ -288,6 +291,36 @@ await test("platformSearchUrl returns valid search URLs for all 5 platforms", ()
   assert(platformSearchUrl("netease", s).includes("music.163.com"));
   assert(platformSearchUrl("qq", s).includes("y.qq.com"));
   assert(platformSearchUrl("kugou", s).includes("kugou.com"));
+});
+
+await test("resolveTheme handles light, dark, and system modes accurately", () => {
+  assertEqual(normalizeThemePref("invalid"), "system");
+  assertEqual(resolveTheme("light", true), "light");
+  assertEqual(resolveTheme("dark", false), "dark");
+  assertEqual(resolveTheme("system", true), "dark");
+  assertEqual(resolveTheme("system", false), "light");
+});
+
+await test("applyTheme updates DOM attributes and persists preference cleanly", () => {
+  const prev = localStorage.getItem(THEME_STORAGE_KEY);
+  try {
+    const r1 = applyTheme("light");
+    assertEqual(r1, { pref: "light", resolved: "light" });
+    assertEqual(document.documentElement.dataset.theme, "light");
+    assertEqual(getThemePref(), "light");
+
+    const r2 = applyTheme("dark");
+    assertEqual(r2, { pref: "dark", resolved: "dark" });
+    assertEqual(document.documentElement.dataset.theme, "dark");
+
+    const r3 = applyTheme("system");
+    assertEqual(r3.pref, "system");
+    assertEqual(document.documentElement.dataset.themePref, "system");
+  } finally {
+    if (prev === null) localStorage.removeItem(THEME_STORAGE_KEY);
+    else localStorage.setItem(THEME_STORAGE_KEY, prev);
+    applyTheme(getThemePref(), { persist: false });
+  }
 });
 
 summaryEl.textContent = `TOTAL: ${passed + failed} | PASS: ${passed} | FAIL: ${failed}`;
