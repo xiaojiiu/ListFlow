@@ -1,6 +1,6 @@
-import { parseLink, parseTextContent } from "./parsers.js";
-import { toText, toCsv, toJson, download, spotifySearchUrl, appleSearchUrl } from "./exporters.js";
-import { spotifyConfigured, handleSpotifyCallback, importToSpotify } from "./spotify.js";
+import { parseLink, parseTextContent } from "./parsers.js?v=4";
+import { toText, toCsv, toJson, download, spotifySearchUrl, appleSearchUrl } from "./exporters.js?v=4";
+import { spotifyConfigured, handleSpotifyCallback, importToSpotify } from "./spotify.js?v=4";
 
 const $ = (id) => document.getElementById(id);
 let current = null;

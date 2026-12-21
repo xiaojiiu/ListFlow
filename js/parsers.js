@@ -60,7 +60,15 @@ export async function parseNetease(link) {
     /playlist\/(\d+)/,
     /playlistId=(\d+)/,
     /songlist\/(\d+)/,
+    /\/playlist\/(\d+)\//,
+    /[?&#](?:pid|listId)=(\d+)/,
   ]);
+  // 兜底：链接里最长的纯数字串通常就是歌单 ID（排除 userid 后面的）
+  if (!id) {
+    const cleaned = link.replace(/userid=\d+/g, "");
+    const nums = cleaned.match(/\d{5,}/g);
+    if (nums) id = nums.sort((a, b) => b.length - a.length)[0];
+  }
   if (!id) id = await findIdInPage(link, [/playlist[/?#][^"']*?id=(\d+)/, /"playlistId":(\d+)/, /playlist\/(\d+)/]);
   if (!id) throw new Error("没能从链接里找到网易云歌单 ID，请确认分享的是歌单而不是单曲/专辑");
   const data = await fetchJson(`https://music.163.com/api/playlist/detail?id=${id}`);
