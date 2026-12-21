@@ -1,6 +1,6 @@
 // 歌单链接识别与各平台公开歌单解析
 // 统一歌曲结构: { title, artist, album, sourceId }
-import { PROXY_BASE_URL } from "./config.js?v=10";
+import { PROXY_BASE_URL } from "./config.js?v=11";
 
 const REQUEST_TIMEOUT_MS = 10000;
 const SHORT_LINK_RE =

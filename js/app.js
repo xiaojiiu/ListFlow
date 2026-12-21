@@ -1,6 +1,7 @@
-import { parseLink, parseTextContent, detectPlatform, extractUrl } from "./parsers.js?v=10";
+import { parseLink, parseTextContent, detectPlatform, extractUrl } from "./parsers.js?v=11";
 import {
   toText,
+  splitTextChunks,
   toCsv,
   toJson,
   safeFilename,
@@ -8,19 +9,28 @@ import {
   spotifySearchUrl,
   appleSearchUrl,
   kugouSearchUrl,
-} from "./exporters.js?v=10";
+  platformSearchUrl,
+} from "./exporters.js?v=11";
 import {
   spotifyConfigured,
   handleSpotifyCallback,
   importToSpotify,
   consumePendingPlaylist,
-} from "./spotify.js?v=10";
+} from "./spotify.js?v=11";
+import { appleConfigured, importToAppleMusic } from "./apple.js?v=11";
+import {
+  neteaseApiConfigured,
+  getSavedNeteaseCookie,
+  createNeteaseQrLogin,
+  checkNeteaseQrStatus,
+  importToNeteaseApi,
+} from "./netease.js?v=11";
 import {
   PLATFORMS,
   SOURCE_IDS,
   TARGET_IDS,
   getPlatformBySourceLabel,
-} from "./icons.js?v=10";
+} from "./icons.js?v=11";
 
 const $ = (id) => document.getElementById(id);
 let current = null;
@@ -28,6 +38,7 @@ let selectedSource = "netease";
 let selectedTarget = "spotify";
 let isParsing = false;
 let isImporting = false;
+let qrPollTimer = null;
 
 function setStatus(text, kind = "") {
   const el = $("status");
@@ -43,6 +54,36 @@ function escapeHtml(text) {
     '"': "&quot;",
     "'": "&#39;",
   })[c]);
+}
+
+function stopQrPolling() {
+  if (qrPollTimer) {
+    clearInterval(qrPollTimer);
+    qrPollTimer = null;
+  }
+  $("neteaseQrBox").hidden = true;
+}
+
+function setProgress(done, total, label = "") {
+  const wrap = $("importProgress");
+  if (!total) {
+    wrap.hidden = true;
+    return;
+  }
+  const pct = Math.min(100, Math.round((done / total) * 100));
+  wrap.hidden = false;
+  $("importProgressText").textContent = label || `正在匹配 ${done}/${total}`;
+  $("importProgressPct").textContent = `${pct}%`;
+  $("importProgressBar").style.width = `${pct}%`;
+}
+
+function clearImportResult() {
+  const box = $("spotifyResult");
+  if (box) {
+    box.hidden = true;
+    box.innerHTML = "";
+  }
+  setProgress(0, 0);
 }
 
 function renderPlatformButtons(container, ids, role, activeId, onSelect) {
@@ -112,9 +153,86 @@ function updateFlowBadge() {
   `;
 }
 
+function renderBatchCopy() {
+  const wrap = $("batchCopyWrap");
+  const holder = $("batchCopyButtons");
+  const needsBatch =
+    current &&
+    ["netease", "qq", "kugou"].includes(selectedTarget) &&
+    current.songs.length > 200;
+
+  if (!needsBatch) {
+    wrap.hidden = true;
+    holder.innerHTML = "";
+    return;
+  }
+
+  const chunks = splitTextChunks(current, 200);
+  holder.innerHTML = chunks
+    .map(
+      (c) =>
+        `<button type="button" class="batchBtn" data-batch-idx="${c.index - 1}">第 ${c.index} 批（${c.start}–${c.end} 首）</button>`,
+    )
+    .join("");
+  holder.querySelectorAll(".batchBtn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const idx = Number(btn.dataset.batchIdx);
+      const chunk = chunks[idx];
+      if (!chunk) return;
+      try {
+        await copyText(chunk.text);
+        btn.classList.add("copied");
+        btn.textContent = `✓ 第 ${chunk.index} 批（${chunk.start}–${chunk.end}）已复制`;
+        setStatus(
+          `已复制第 ${chunk.index}/${chunks.length} 批（共 ${chunk.count} 首），可粘贴到${PLATFORMS[selectedTarget].name}`,
+          "ok",
+        );
+      } catch (err) {
+        setStatus(`复制失败：${err.message}`, "error");
+      }
+    });
+  });
+  wrap.hidden = false;
+}
+
+function updateTargetCapabilityBadge(id) {
+  const badge = $("targetCapabilityBadge");
+  if (!badge) return;
+  badge.className = "capBadge";
+  if (id === "spotify") {
+    if (spotifyConfigured()) {
+      badge.textContent = "官方 PKCE API 已就绪";
+      badge.classList.add("ready");
+    } else {
+      badge.textContent = "需在 js/config.js 填入 Client ID";
+    }
+  } else if (id === "apple") {
+    if (appleConfigured()) {
+      badge.textContent = "MusicKit API 已就绪";
+      badge.classList.add("ready");
+    } else {
+      badge.textContent = "零配置复制直达 · 可选 MusicKit API";
+    }
+  } else if (id === "netease") {
+    if (neteaseApiConfigured()) {
+      badge.textContent = "一键复制直达 + 自建 API 扫码写入已就绪";
+      badge.classList.add("ready");
+    } else {
+      badge.textContent = "零配置一键复制直达 · 可选扫码 API";
+    }
+  } else if (id === "qq" || id === "kugou") {
+    badge.textContent = "零配置一键复制并跳转";
+    badge.classList.add("ready");
+  } else {
+    badge.textContent = "完全离线本地导出";
+    badge.classList.add("ready");
+  }
+}
+
 function selectTarget(id) {
   if (!PLATFORMS[id]) return;
   selectedTarget = id;
+  stopQrPolling();
   const p = PLATFORMS[id];
 
   $("targetGrid").querySelectorAll(".platformBtn").forEach((btn) => {
@@ -125,28 +243,25 @@ function selectTarget(id) {
 
   $("targetPanel").style.setProperty("--target-color", p.color);
   $("targetTitle").innerHTML = `${p.icon}<span>${escapeHtml(p.guideTitle)}</span>`;
+  updateTargetCapabilityBadge(id);
 
+  const isTextTarget = ["netease", "qq", "kugou"].includes(id);
   $("targetSpotifyActions").hidden = id !== "spotify";
-  $("targetTextActions").hidden = !["netease", "qq", "kugou"].includes(id);
+  $("targetTextActions").hidden = !isTextTarget;
   $("targetAppleActions").hidden = id !== "apple";
   $("targetFileActions").hidden = id !== "file";
 
-  if (["netease", "qq", "kugou"].includes(id)) {
-    $("copyBtn").textContent = `复制歌单文本（粘贴导入${p.shortName}）`;
+  if (isTextTarget) {
+    $("oneClickLaunchBtn").textContent = p.launchLabel || `一键复制并前往${p.shortName}导入`;
+    $("neteaseApiBtn").hidden = id !== "netease";
   }
 
   $("targetGuideList").innerHTML = p.guideSteps
     .map((step) => `<li>${escapeHtml(step)}</li>`)
     .join("");
 
+  renderBatchCopy();
   updateFlowBadge();
-}
-
-function clearSpotifyResult() {
-  const box = $("spotifyResult");
-  if (!box) return;
-  box.hidden = true;
-  box.innerHTML = "";
 }
 
 function renderSongRows(songs) {
@@ -171,16 +286,17 @@ function renderSongRows(songs) {
 
 function render(playlist) {
   current = playlist;
-  clearSpotifyResult();
+  clearImportResult();
+  stopQrPolling();
 
   const srcPlatform = getPlatformBySourceLabel(playlist.source);
   if (SOURCE_IDS.includes(srcPlatform.id)) {
     selectSource(srcPlatform.id);
   }
-  // 如果当前目标与来源相同，自动切换到一个更合理的目标平台
   if (selectedTarget === srcPlatform.id && srcPlatform.id !== "file") {
     selectTarget("spotify");
   } else {
+    renderBatchCopy();
     updateFlowBadge();
   }
 
@@ -215,7 +331,6 @@ async function onParse() {
   const link = $("linkInput").value.trim();
   if (!link) return setStatus("先粘贴一个歌单链接", "error");
 
-  // 自动识别用户粘贴的平台并高亮对应来源卡片
   const detected = detectPlatform(extractUrl(link));
   if (detected && SOURCE_IDS.includes(detected)) {
     selectSource(detected);
@@ -271,25 +386,136 @@ async function onCopyClick() {
   try {
     await copyText(toText(current));
     const targetName = PLATFORMS[selectedTarget]?.name ?? "目标音乐 App";
-    setStatus(`歌单文本已复制，可前往${targetName}的「导入歌单」里粘贴`, "ok");
+    setStatus(`歌单文本已复制（共 ${current.songs.length} 首），可前往${targetName}的「导入歌单」里粘贴`, "ok");
   } catch (err) {
     setStatus(`复制失败：${err.message}`, "error");
   }
 }
 
-function renderSpotifyResult(result) {
+async function onOneClickLaunch(targetId) {
+  if (!current) return;
+  const p = PLATFORMS[targetId];
+  if (!p) return;
+  try {
+    const chunks = splitTextChunks(current, 200);
+    const copyPayload = chunks.length > 1 ? chunks[0].text : toText(current);
+    await copyText(copyPayload);
+    if (p.launchUrl) {
+      window.open(p.launchUrl, "_blank", "noopener");
+    }
+    if (chunks.length > 1) {
+      setStatus(
+        `已自动复制第 1/${chunks.length} 批（1–${chunks[0].end} 首）并打开${p.name}，粘贴完成后可点下方按钮继续复制后续批次`,
+        "ok",
+      );
+    } else {
+      setStatus(
+        `已复制全部 ${current.songs.length} 首歌并打开${p.name}，在「导入外部歌单 → 文字导入」直接粘贴即可`,
+        "ok",
+      );
+    }
+  } catch (err) {
+    setStatus(`一键复制失败：${err.message}`, "error");
+  }
+}
+
+function renderImportResult(platformId, result) {
   const box = $("spotifyResult");
   if (!box) return;
+  const p = PLATFORMS[platformId] ?? PLATFORMS.spotify;
   const linkHtml = result.url
-    ? `<p>新歌单已创建：<a href="${escapeHtml(result.url)}" target="_blank" rel="noopener">在 Spotify 中打开 ↗</a></p>`
+    ? `<p>${escapeHtml(p.name)}歌单已生成：<a href="${escapeHtml(result.url)}" target="_blank" rel="noopener">在 ${escapeHtml(p.name)} 中打开 ↗</a></p>`
     : "";
-  const missedHtml = result.missed.length
-    ? `<details class="missedBox"><summary>未匹配曲目（${result.missed.length} 首，可手动添加）</summary><ul>${result.missed
-        .map((s) => `<li>${escapeHtml(s.artist ? `${s.title} - ${s.artist}` : s.title)}</li>`)
+  const missedHtml = result.missed?.length
+    ? `<details class="missedBox"><summary>未匹配曲目（${result.missed.length} 首，点击可直达 ${escapeHtml(p.shortName)} 搜索）</summary><ul>${result.missed
+        .map((s) => {
+          const label = s.artist ? `${s.title} - ${s.artist}` : s.title;
+          const url = platformSearchUrl(platformId, s);
+          return `<li>${escapeHtml(label)}<a href="${url}" target="_blank" rel="noopener">去搜索 ↗</a></li>`;
+        })
         .join("")}</ul></details>`
     : "";
   box.innerHTML = linkHtml + missedHtml;
   box.hidden = !box.innerHTML;
+}
+
+async function runApiImport(platformId, btn, runner) {
+  if (!current || isImporting) return;
+  const p = PLATFORMS[platformId];
+  isImporting = true;
+  if (btn) btn.disabled = true;
+  clearImportResult();
+  try {
+    const result = await runner(current, (done, total, song) => {
+      const msg = `正在匹配 ${done}/${total}：${song.title}`;
+      setStatus(msg);
+      setProgress(done, total, msg);
+    });
+    if (result) {
+      setProgress(current.songs.length, current.songs.length, `匹配完成（成功 ${result.matched} 首）`);
+      setStatus(
+        result.matched
+          ? `已导入 ${p.name}：成功 ${result.matched} 首，未匹配 ${result.missed.length} 首`
+          : `未能匹配到任何歌曲（共 ${result.missed.length} 首未匹配），未创建空歌单`,
+        result.matched ? "ok" : "warn",
+      );
+      renderImportResult(platformId, result);
+    }
+  } catch (err) {
+    setProgress(0, 0);
+    setStatus(`${p.name} 导入失败：${err.message}`, "error");
+  } finally {
+    isImporting = false;
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function startNeteaseQrAndImport() {
+  if (!current || isImporting) return;
+  if (!neteaseApiConfigured()) {
+    return setStatus(
+      "扫码一键写入需先在 js/config.js 配置你自建的 NETEASE_API_BASE（为保护账号安全，不会将 Cookie 发往公共接口）；也可直接使用左侧「一键复制并前往网易云导入」",
+      "error",
+    );
+  }
+  if (getSavedNeteaseCookie()) {
+    try {
+      await runApiImport("netease", $("neteaseApiBtn"), importToNeteaseApi);
+      return;
+    } catch {
+      /* 若登录过期下面会重新拉起扫码 */
+    }
+  }
+
+  stopQrPolling();
+  $("neteaseQrBox").hidden = false;
+  $("neteaseQrStatus").textContent = "正在生成网易云登录二维码…";
+  try {
+    const { unikey, qrimg } = await createNeteaseQrLogin();
+    $("neteaseQrImg").src = qrimg;
+    $("neteaseQrStatus").textContent = "请打开网易云音乐 App 扫一扫登录（仅保存在当前标签页会话）";
+    qrPollTimer = setInterval(async () => {
+      try {
+        const st = await checkNeteaseQrStatus(unikey);
+        if (st.code === 800) {
+          $("neteaseQrStatus").textContent = "二维码已过期，请重新点击「扫码一键写入歌单」";
+          clearInterval(qrPollTimer);
+          qrPollTimer = null;
+        } else if (st.code === 802) {
+          $("neteaseQrStatus").textContent = "已扫码，请在手机上点击确认登录…";
+        } else if (st.code === 803) {
+          stopQrPolling();
+          setStatus("网易云扫码登录成功，正在自动匹配并创建歌单…", "ok");
+          await runApiImport("netease", $("neteaseApiBtn"), importToNeteaseApi);
+        }
+      } catch (err) {
+        $("neteaseQrStatus").textContent = `检查扫码状态失败：${err.message}`;
+      }
+    }, 2000);
+  } catch (err) {
+    stopQrPolling();
+    setStatus(`生成网易云二维码失败：${err.message}`, "error");
+  }
 }
 
 // 初始化来源/目标平台选择器
@@ -324,7 +550,6 @@ $("fileInput").addEventListener("change", async (e) => {
   await handleFileObject(file);
 });
 
-// 支持拖拽文件上传
 const dropzone = $("fileDropzone");
 dropzone.addEventListener("dragover", (e) => {
   e.preventDefault();
@@ -334,11 +559,9 @@ dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover
 dropzone.addEventListener("drop", async (e) => {
   e.preventDefault();
   dropzone.classList.remove("dragover");
-  const file = e.dataTransfer?.files?.[0];
-  await handleFileObject(file);
+  await handleFileObject(e.dataTransfer?.files?.[0]);
 });
 
-// 歌单内即时搜索过滤
 $("filterInput").addEventListener("input", (e) => {
   if (!current) return;
   const kw = e.target.value.trim().toLowerCase();
@@ -373,37 +596,35 @@ document.querySelectorAll(".copyActionBtn").forEach((btn) => {
   btn.addEventListener("click", onCopyClick);
 });
 
+$("oneClickLaunchBtn").addEventListener("click", () => onOneClickLaunch(selectedTarget));
+$("appleLaunchBtn").addEventListener("click", () => onOneClickLaunch("apple"));
 $("scrollToTableBtn").addEventListener("click", () => {
   $("resultCard").scrollIntoView({ behavior: "smooth", block: "start" });
 });
 
-$("spotifyBtn").addEventListener("click", async () => {
-  if (!current || isImporting) return;
+$("spotifyBtn").addEventListener("click", () => {
+  if (!current) return;
   if (!spotifyConfigured()) {
-    return setStatus("Spotify 导入还没配置 Client ID，见 README 的配置说明", "error");
+    return setStatus("Spotify API 导入需先在 js/config.js 配置 Client ID（见 README）", "error");
   }
-  isImporting = true;
-  $("spotifyBtn").disabled = true;
-  clearSpotifyResult();
-  try {
-    const result = await importToSpotify(current, (done, total, song) =>
-      setStatus(`正在匹配 ${done}/${total}：${song.title}`),
+  runApiImport("spotify", $("spotifyBtn"), importToSpotify);
+});
+
+$("appleApiBtn").addEventListener("click", () => {
+  if (!current) return;
+  if (!appleConfigured()) {
+    return setStatus(
+      "Apple Music 官方 MusicKit 一键写入需在 js/config.js 配置 APPLE_DEVELOPER_TOKEN；也可先点「一键复制并打开 Apple Music」或去列表逐首搜索",
+      "error",
     );
-    if (result) {
-      setStatus(
-        result.matched
-          ? `已导入 Spotify：成功 ${result.matched} 首，未匹配 ${result.missed.length} 首`
-          : `未能匹配到任何歌曲（共 ${result.missed.length} 首未匹配），未创建空歌单`,
-        result.matched ? "ok" : "warn",
-      );
-      renderSpotifyResult(result);
-    }
-  } catch (err) {
-    setStatus(`Spotify 导入失败：${err.message}`, "error");
-  } finally {
-    isImporting = false;
-    $("spotifyBtn").disabled = false;
   }
+  runApiImport("apple", $("appleApiBtn"), importToAppleMusic);
+});
+
+$("neteaseApiBtn").addEventListener("click", startNeteaseQrAndImport);
+$("cancelQrBtn").addEventListener("click", () => {
+  stopQrPolling();
+  setStatus("已取消网易云扫码登录");
 });
 
 handleSpotifyCallback()
