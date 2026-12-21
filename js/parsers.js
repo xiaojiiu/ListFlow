@@ -8,6 +8,24 @@ const PROXIES = [
   (url) => `https://api.codetabs.com/v1/proxy/?quest=${encodeURIComponent(url)}`,
 ];
 
+function fetchJsonp(url) {
+  return new Promise((resolve, reject) => {
+    const cb = `pp_cb_${Date.now()}`;
+    const script = document.createElement("script");
+    const timer = setTimeout(() => cleanup(new Error("请求超时")), 15000);
+    function cleanup(err, data) {
+      clearTimeout(timer);
+      delete window[cb];
+      script.remove();
+      err ? reject(err) : resolve(data);
+    }
+    window[cb] = (data) => cleanup(null, data);
+    script.onerror = () => cleanup(new Error("请求失败"));
+    script.src = `${url}&jsonpCallback=${cb}`;
+    document.head.appendChild(script);
+  });
+}
+
 async function fetchJson(url) {
   let lastError;
   for (const wrap of PROXIES) {
@@ -72,7 +90,13 @@ export async function parseNetease(link) {
   }
   if (!id) id = await findIdInPage(link, [/playlist[/?#][^"']*?id=(\d+)/, /"playlistId":(\d+)/, /playlist\/(\d+)/]);
   if (!id) throw new Error("没能从链接里找到网易云歌单 ID，请确认分享的是歌单而不是单曲/专辑");
-  const data = await fetchJson(`https://music.163.com/api/playlist/detail?id=${id}`);
+  let data;
+  try {
+    // 公开的 NeteaseCloudMusicApi 实例，自带跨域头，浏览器可直连
+    data = await fetchJson(`https://netease-cloud-music-api.vercel.app/playlist/detail?id=${id}`);
+  } catch {
+    data = await fetchJson(`https://music.163.com/api/playlist/detail?id=${id}`);
+  }
   const result = data.result ?? data.playlist;
   if (!result?.tracks) throw new Error("歌单不存在或不是公开歌单");
   return {
@@ -93,9 +117,12 @@ export async function parseQQ(link) {
   if (!id) throw new Error("没能从链接里找到 QQ 音乐歌单 ID，请确认分享的是歌单而不是单曲/专辑");
   const api =
     "https://c.y.qq.com/qzone/fcg-bin/fcg_ucc_getcdinfo_byids_cp.fcg" +
-    `?type=1&json=1&utf8=1&onlysong=0&disstid=${id}&format=json&g_tk=5381` +
+    `?type=1&json=1&utf8=1&onlysong=0&disstid=${id}&format=jsonp&g_tk=5381` +
     "&loginUin=0&hostUin=0&inCharset=utf8&outCharset=utf-8&notice=0&platform=yqq.json&needNewCode=0";
-  const data = await fetchJson(api);
+  let data = typeof document !== "undefined" ? await fetchJsonp(api).catch(() => null) : null;
+  if (!data?.cdlist?.[0]?.songlist) {
+    data = await fetchJson(api.replace("format=jsonp", "format=json"));
+  }
   const cd = data.cdlist?.[0];
   if (!cd?.songlist) throw new Error("歌单不存在或不是公开歌单");
   return {
@@ -195,6 +222,15 @@ export function extractUrl(text) {
 
 // 解析短链/分享链的最终跳转地址（163cn.tv、c.y.qq.com/base、t.kugou.com 等）
 async function resolveRedirect(url) {
+  // Microlink 免费接口：跟随跳转并返回最终地址，自带跨域头
+  try {
+    const res = await fetch(`https://api.microlink.io?url=${encodeURIComponent(url)}`);
+    if (res.ok) {
+      const data = await res.json();
+      const finalUrl = data.data?.url;
+      if (finalUrl && detectPlatform(finalUrl)) return finalUrl;
+    }
+  } catch { /* 继续下面的代理 */ }
   // allorigins 的 /get 会返回跳转后的最终地址
   try {
     const res = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(url)}`);
