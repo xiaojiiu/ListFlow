@@ -1,16 +1,20 @@
-# 🎵 PlaylistPort · 歌单搬运工
+<p align="center">
+  <img src="logo.png" alt="ListFlow Logo" width="88" height="88">
+</p>
 
-> 开源、免注册的跨平台歌单互导工具，支持 **网易云音乐 / QQ 音乐 / 酷狗音乐 / Apple Music / Spotify / 本地文件** 一站式解析与迁移。
+# ListFlow · 乐流
+
+> 开源、免注册的跨平台歌单互导工具，让歌单在 **网易云音乐 / QQ 音乐 / 酷狗音乐 / Apple Music / Spotify / 本地文件** 之间自由流动。
 
 🌐 **在线立即使用**：[**https://wode.xiao7.cyou/**](https://wode.xiao7.cyou/)
-💻 **Windows 独立桌面版（免安装 `.exe`）**：[**下载最新版 PlaylistPort.exe**](https://github.com/xiaojiiu/playlistport/releases/latest)
+💻 **Windows 独立桌面版（免安装 `.exe`）**：[**下载最新版 ListFlow.exe**](https://github.com/xiaojiiu/playlistport/releases/latest)
 🧪 **在线自动化测试页**：[https://wode.xiao7.cyou/tests.html](https://wode.xiao7.cyou/tests.html)
 
 ---
 
 ## 项目简介
 
-**PlaylistPort** 致力于解决不同音乐 App 之间歌单无法互通的痛点。打开网页或双击桌面版即可将公开歌单快速提取为标准曲目列表，并一键导入或导出到你常用的其他音乐平台：
+**ListFlow（乐流）** 致力于解决不同音乐 App 之间歌单无法互通的痛点。打开网页或双击桌面版即可将公开歌单快速提取为标准曲目列表，并一键导入或导出到你常用的其他音乐平台：
 
 - **可视化平台选择**：内置各平台矢量图标，支持自动识别粘贴的分享链接并切换来源，实时展示「来源 → 目标」迁移流向。
 - **完整曲目解析**：支持长链、短链及整段 App 分享文案；自动按 `trackIds` 分批补齐网易云大歌单被接口截断的曲目，并拦截单曲/专辑误判。
@@ -52,9 +56,9 @@
 
 适合希望离线保存或在本地高速解析的用户，无需安装 Python 或浏览器插件：
 
-1. 前往 [**Releases 页面**](https://github.com/xiaojiiu/playlistport/releases/latest) 下载 `PlaylistPort.exe`。
+1. 前往 [**Releases 页面**](https://github.com/xiaojiiu/playlistport/releases/latest) 下载 `ListFlow.exe`。
 2. 直接双击运行，应用会以原生 Edge WebView2 窗口打开，并自动启用内置本地代理（免外部代理依赖）。
-3. 如需开启 Spotify / Apple MusicKit / 网易云自建 API，可将 `playlistport.config.example.json` 复制并重命名为 `playlistport.config.json` 放在 `PlaylistPort.exe` 同目录中填入对应字段，无需重新打包。
+3. 如需开启 Spotify / Apple MusicKit / 网易云自建 API，可将 `listflow.config.example.json` 复制并重命名为 `listflow.config.json` 放在 `ListFlow.exe` 同目录中填入对应字段，无需重新打包。
 
 ### 方式三：本地源码预览与自行打包
 

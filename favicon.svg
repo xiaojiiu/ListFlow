@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1c2130"/>
+      <stop offset="100%" stop-color="#11141d"/>
+    </linearGradient>
+    <linearGradient id="redArc" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#e60026"/>
+      <stop offset="100%" stop-color="#ff4d6d"/>
+    </linearGradient>
+    <linearGradient id="greenArc" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#31c27c"/>
+      <stop offset="100%" stop-color="#4ef2a1"/>
+    </linearGradient>
+    <filter id="glowRed" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="glowGreen" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Dark obsidian squircle base -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bgGrad)" stroke="#2c3345" stroke-width="2.5"/>
+
+  <!-- Top crimson transfer arc (clockwise from ~195 deg to ~325 deg) -->
+  <g filter="url(#glowRed)">
+    <path d="M 27.3 73.8 A 38 38 0 0 1 92.6 38.9"
+          fill="none" stroke="url(#redArc)" stroke-width="7.5" stroke-linecap="round"/>
+    <!-- Crimson arrowhead at top-right -->
+    <polygon points="101.2,45.6 97.6,29.5 84.3,40.4" fill="#ff4263"/>
+  </g>
+
+  <!-- Bottom emerald transfer arc (clockwise from ~15 deg to ~145 deg) -->
+  <g filter="url(#glowGreen)">
+    <path d="M 100.7 54.2 A 38 38 0 0 1 35.4 89.1"
+          fill="none" stroke="url(#greenArc)" stroke-width="7.5" stroke-linecap="round"/>
+    <!-- Emerald arrowhead at bottom-left -->
+    <polygon points="26.8,82.4 30.4,98.5 43.7,87.6" fill="#46eb9b"/>
+  </g>
+
+  <!-- Centered pure-white beamed double eighth note -->
+  <g fill="#f5f7fb">
+    <!-- Slanted top beam -->
+    <polygon points="56.5,48.5 81.5,43.5 81.5,51.2 56.5,56.2"/>
+    <!-- Left stem -->
+    <rect x="56.5" y="49.5" width="5.2" height="27.5" rx="2.2"/>
+    <!-- Right stem -->
+    <rect x="76.3" y="44.5" width="5.2" height="27.5" rx="2.2"/>
+    <!-- Left notehead -->
+    <ellipse cx="54.2" cy="77.2" rx="7.6" ry="5.8" transform="rotate(-18 54.2 77.2)"/>
+    <!-- Right notehead -->
+    <ellipse cx="74.0" cy="72.2" rx="7.6" ry="5.8" transform="rotate(-18 74.0 72.2)"/>
+  </g>
+</svg>

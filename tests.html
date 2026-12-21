@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>PlaylistPort · 自动化测试</title>
+<title>ListFlow · 自动化测试</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=12">
 <style>
   body { font-family: ui-monospace, Consolas, monospace; background: #0f1115; color: #e8eaf0; padding: 24px; }
   h1 { font-size: 20px; margin: 0 0 12px; }
@@ -17,7 +18,7 @@
 </style>
 </head>
 <body>
-<h1>PlaylistPort Unit Tests</h1>
+<h1>ListFlow Unit Tests</h1>
 <div id="summary">Running...</div>
 <ul id="results"></ul>
 
@@ -33,7 +34,7 @@ import {
   parseLink,
   splitArtistTitleFilename,
   extractAppleSongs,
-} from "./js/parsers.js?v=11";
+} from "./js/parsers.js?v=12";
 import {
   toCsv,
   toText,
@@ -42,10 +43,10 @@ import {
   kugouSearchUrl,
   splitTextChunks,
   platformSearchUrl,
-} from "./js/exporters.js?v=11";
-import { buildSpotifyQueries, savePendingPlaylist, consumePendingPlaylist } from "./js/spotify.js?v=11";
-import { buildAppleSearchTerms, buildApplePlaylistPayload } from "./js/apple.js?v=11";
-import { buildNeteaseSearchKeyword, saveNeteaseCookie, getSavedNeteaseCookie } from "./js/netease.js?v=11";
+} from "./js/exporters.js?v=12";
+import { buildSpotifyQueries, savePendingPlaylist, consumePendingPlaylist } from "./js/spotify.js?v=12";
+import { buildAppleSearchTerms, buildApplePlaylistPayload } from "./js/apple.js?v=12";
+import { buildNeteaseSearchKeyword, saveNeteaseCookie, getSavedNeteaseCookie } from "./js/netease.js?v=12";
 
 const resultsEl = document.getElementById("results");
 const summaryEl = document.getElementById("summary");
@@ -249,7 +250,7 @@ await test("kugouSearchUrl and toText/toJson work cleanly", () => {
   assert(kugouSearchUrl(s).includes("kugou.com"), "Valid kugou search url");
   assertEqual(toText({ songs: [s] }), "晴天 - 周杰伦");
   const j = JSON.parse(toJson({ name: "N", source: "S", songs: [s] }));
-  assertEqual(j.exportedBy, "PlaylistPort");
+  assertEqual(j.exportedBy, "ListFlow");
   assertEqual(j.songs.length, 1);
 });
 
