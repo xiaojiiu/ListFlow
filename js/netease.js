@@ -1,6 +1,6 @@
 // 网易云音乐扫码一键写入模块（需在 js/config.js 配置自建 NETEASE_API_BASE）
 // 出于账号安全考虑，绝不向公共第三方 Vercel 实例发送用户的登录 Cookie。
-import { NETEASE_API_BASE } from "./config.js?v=12";
+import { NETEASE_API_BASE } from "./config.js?v=13";
 
 const COOKIE_KEY = "playlistport_netease_cookie";
 

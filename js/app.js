@@ -1,4 +1,4 @@
-import { parseLink, parseTextContent, detectPlatform, extractUrl } from "./parsers.js?v=12";
+import { parseLink, parseTextContent, detectPlatform, extractUrl } from "./parsers.js?v=13";
 import {
   toText,
   splitTextChunks,
@@ -10,27 +10,28 @@ import {
   appleSearchUrl,
   kugouSearchUrl,
   platformSearchUrl,
-} from "./exporters.js?v=12";
+} from "./exporters.js?v=13";
 import {
   spotifyConfigured,
   handleSpotifyCallback,
   importToSpotify,
   consumePendingPlaylist,
-} from "./spotify.js?v=12";
-import { appleConfigured, importToAppleMusic } from "./apple.js?v=12";
+} from "./spotify.js?v=13";
+import { appleConfigured, importToAppleMusic } from "./apple.js?v=13";
 import {
   neteaseApiConfigured,
   getSavedNeteaseCookie,
   createNeteaseQrLogin,
   checkNeteaseQrStatus,
   importToNeteaseApi,
-} from "./netease.js?v=12";
+} from "./netease.js?v=13";
 import {
   PLATFORMS,
   SOURCE_IDS,
   TARGET_IDS,
   getPlatformBySourceLabel,
-} from "./icons.js?v=12";
+} from "./icons.js?v=13";
+import { initThemeSwitcher } from "./theme.js?v=13";
 
 const $ = (id) => document.getElementById(id);
 let current = null;
@@ -517,6 +518,9 @@ async function startNeteaseQrAndImport() {
     setStatus(`生成网易云二维码失败：${err.message}`, "error");
   }
 }
+
+// 初始化浅色 / 深色 / 跟随系统主题切换
+initThemeSwitcher($("themeSwitch"));
 
 // 初始化来源/目标平台选择器
 renderPlatformButtons($("sourceGrid"), SOURCE_IDS, "source", selectedSource, selectSource);
