@@ -6,19 +6,36 @@ export function toText(playlist) {
     .join("\n");
 }
 
-export function toCsv(playlist) {
+// 导出符合 RFC 4180 的 UTF-8 CSV（默认带 BOM，避免 Windows Excel 打开中文乱码）
+export function toCsv(playlist, { bom = true } = {}) {
   const esc = (v) => `"${String(v ?? "").replaceAll('"', '""')}"`;
   const rows = [["title", "artist", "album"].join(",")];
-  for (const s of playlist.songs) rows.push([esc(s.title), esc(s.artist), esc(s.album)].join(","));
-  return rows.join("\n");
+  for (const s of playlist.songs) {
+    rows.push([esc(s.title), esc(s.artist), esc(s.album)].join(","));
+  }
+  return (bom ? "\uFEFF" : "") + rows.join("\r\n");
 }
 
 export function toJson(playlist) {
   return JSON.stringify(
-    { name: playlist.name, source: playlist.source, exportedBy: "PlaylistPort", songs: playlist.songs },
+    {
+      name: playlist.name,
+      source: playlist.source,
+      exportedBy: "PlaylistPort",
+      songs: playlist.songs,
+    },
     null,
     2,
   );
+}
+
+// 生成安全的下载文件名，自动剥离原有扩展名避免出现 foo.txt.csv
+export function safeFilename(name, ext) {
+  const base = String(name ?? "")
+    .replace(/\.(txt|csv|json)$/i, "")
+    .replace(/[\\/:*?"<>|]/g, "_")
+    .trim();
+  return `${base || "playlist"}.${ext}`;
 }
 
 export function download(filename, content, mime = "text/plain;charset=utf-8") {
@@ -27,8 +44,10 @@ export function download(filename, content, mime = "text/plain;charset=utf-8") {
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(url);
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function spotifySearchUrl(song) {
