@@ -1,4 +1,4 @@
-import { parseLink, parseTextContent, detectPlatform, extractUrl } from "./parsers.js?v=11";
+import { parseLink, parseTextContent, detectPlatform, extractUrl } from "./parsers.js?v=12";
 import {
   toText,
   splitTextChunks,
@@ -10,27 +10,27 @@ import {
   appleSearchUrl,
   kugouSearchUrl,
   platformSearchUrl,
-} from "./exporters.js?v=11";
+} from "./exporters.js?v=12";
 import {
   spotifyConfigured,
   handleSpotifyCallback,
   importToSpotify,
   consumePendingPlaylist,
-} from "./spotify.js?v=11";
-import { appleConfigured, importToAppleMusic } from "./apple.js?v=11";
+} from "./spotify.js?v=12";
+import { appleConfigured, importToAppleMusic } from "./apple.js?v=12";
 import {
   neteaseApiConfigured,
   getSavedNeteaseCookie,
   createNeteaseQrLogin,
   checkNeteaseQrStatus,
   importToNeteaseApi,
-} from "./netease.js?v=11";
+} from "./netease.js?v=12";
 import {
   PLATFORMS,
   SOURCE_IDS,
   TARGET_IDS,
   getPlatformBySourceLabel,
-} from "./icons.js?v=11";
+} from "./icons.js?v=12";
 
 const $ = (id) => document.getElementById(id);
 let current = null;

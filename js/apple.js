@@ -1,6 +1,6 @@
 // Apple Music 官方 MusicKit JS v3 一键导入模块
 // 需在 js/config.js 中配置 APPLE_DEVELOPER_TOKEN（由 Apple Developer Program 签发）
-import { APPLE_DEVELOPER_TOKEN } from "./config.js?v=11";
+import { APPLE_DEVELOPER_TOKEN } from "./config.js?v=12";
 
 const MUSICKIT_CDN = "https://js-cdn.music.apple.com/musickit/v3/musickit.js";
 let sdkPromise = null;
@@ -22,8 +22,8 @@ export function buildAppleSearchTerms(song) {
 export function buildApplePlaylistPayload(playlist, trackIds) {
   return {
     attributes: {
-      name: playlist.name || "PlaylistPort 歌单",
-      description: `由 PlaylistPort 从${playlist.source || "外部平台"}迁移`,
+      name: playlist.name || "ListFlow 歌单",
+      description: `由 ListFlow 从${playlist.source || "外部平台"}迁移`,
     },
     relationships: {
       tracks: {
@@ -56,7 +56,7 @@ async function getMusicInstance() {
   if (existing) return existing;
   return MusicKit.configure({
     developerToken: APPLE_DEVELOPER_TOKEN.trim(),
-    app: { name: "PlaylistPort", build: "1.0.0" },
+    app: { name: "ListFlow", build: "1.1.0" },
   });
 }
 

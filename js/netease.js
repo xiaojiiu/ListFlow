@@ -1,6 +1,6 @@
 // 网易云音乐扫码一键写入模块（需在 js/config.js 配置自建 NETEASE_API_BASE）
 // 出于账号安全考虑，绝不向公共第三方 Vercel 实例发送用户的登录 Cookie。
-import { NETEASE_API_BASE } from "./config.js?v=11";
+import { NETEASE_API_BASE } from "./config.js?v=12";
 
 const COOKIE_KEY = "playlistport_netease_cookie";
 
@@ -101,7 +101,7 @@ export async function importToNeteaseApi(playlist, onProgress, fetchImpl = fetch
 
   const created = await neRequest(
     "/playlist/create",
-    { name: playlist.name || "PlaylistPort 歌单", privacy: "10", cookie },
+    { name: playlist.name || "ListFlow 歌单", privacy: "10", cookie },
     fetchImpl,
   );
   if (created?.code === 301 || created?.code === 302) {

@@ -38,7 +38,7 @@ export function toJson(playlist) {
     {
       name: playlist.name,
       source: playlist.source,
-      exportedBy: "PlaylistPort",
+      exportedBy: "ListFlow",
       songs: playlist.songs,
     },
     null,
