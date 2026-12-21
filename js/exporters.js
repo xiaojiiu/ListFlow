@@ -35,3 +35,13 @@ export function spotifySearchUrl(song) {
   const q = encodeURIComponent(`${song.title} ${song.artist}`.trim());
   return `https://open.spotify.com/search/${q}`;
 }
+
+export function appleSearchUrl(song) {
+  const q = encodeURIComponent(`${song.title} ${song.artist}`.trim());
+  return `https://music.apple.com/cn/search?term=${q}`;
+}
+
+export function kugouSearchUrl(song) {
+  const q = encodeURIComponent(`${song.title} ${song.artist}`.trim());
+  return `https://www.kugou.com/yy/html/search.html#searchType=song&searchKeyWord=${q}`;
+}

@@ -24,6 +24,8 @@ async function fetchJson(url) {
 export function detectPlatform(link) {
   if (/music\.163\.com|163cn\.tv/.test(link)) return "netease";
   if (/y\.qq\.com|i\.y\.qq\.com|c\.y\.qq\.com/.test(link)) return "qq";
+  if (/kugou\.com/.test(link)) return "kugou";
+  if (/music\.apple\.com/.test(link)) return "apple";
   if (/open\.spotify\.com/.test(link)) return "spotify";
   return null;
 }
@@ -76,14 +78,92 @@ export async function parseQQ(link) {
   };
 }
 
+export async function parseKugou(link) {
+  const id = extractId(link, [
+    /special\/single\/(\d+)/,
+    /plist\/list\/(\d+)/,
+    /[?&#](?:specialid|id)=(\d+)/,
+    /\/(\d+)\.html/,
+  ]);
+  if (!id) throw new Error("没能从链接里找到酷狗歌单 ID");
+  const songs = [];
+  let name = "酷狗歌单";
+  for (let page = 1; page <= 20; page++) {
+    const api =
+      "http://mobilecdnbj.kugou.com/api/v3/special/song" +
+      `?version=9108&specialid=${id}&plat=0&pagesize=100&page=${page}`;
+    const data = await fetchJson(api);
+    const info = data.data?.info ?? [];
+    if (!info.length) break;
+    for (const s of info) {
+      const filename = s.filename ?? "";
+      const m = filename.match(/^(.*?)\s*-\s*(.+)$/);
+      songs.push({
+        title: m ? m[2].trim() : filename,
+        artist: m ? m[1].trim() : "",
+        album: s.album_name ?? "",
+        sourceId: s.hash ?? "",
+      });
+    }
+    if (songs.length >= (data.data?.total ?? 0)) break;
+  }
+  if (!songs.length) throw new Error("歌单不存在或不是公开歌单");
+  return { name, source: "酷狗音乐", songs };
+}
+
+// Apple Music 无免费开放 API：尝试抓取歌单页内嵌的 JSON 数据解析曲目
+export async function parseApple(link) {
+  const id = extractId(link, [/(pl\.[A-Za-z0-9-]+)/]);
+  if (!id) throw new Error("没能从链接里找到 Apple Music 歌单 ID");
+  let html = "";
+  for (const wrap of PROXIES) {
+    try {
+      const res = await fetch(wrap(link));
+      if (res.ok) { html = await res.text(); break; }
+    } catch { /* 换下一个代理 */ }
+  }
+  const songs = extractAppleSongs(html);
+  if (!songs.length) {
+    throw new Error(
+      "Apple Music 页面没能直接解析（官方 API 需付费开发者账号）。" +
+      "可先在 Apple Music 里把歌单导出/复制为文本，再用文件导入",
+    );
+  }
+  const titleMatch = html.match(/<title>([^<|]+)/);
+  return {
+    name: titleMatch ? titleMatch[1].trim() : "Apple Music 歌单",
+    source: "Apple Music",
+    songs,
+  };
+}
+
+function extractAppleSongs(html) {
+  const songs = [];
+  const seen = new Set();
+  // 页面内嵌 JSON 里曲目通常带 name + artistName 字段
+  const re = /"name":"((?:[^"\\]|\\.){1,120})"[^}]{0,300}?"artistName":"((?:[^"\\]|\\.){1,120})"/g;
+  let m;
+  while ((m = re.exec(html)) !== null) {
+    const title = JSON.parse(`"${m[1]}"`);
+    const artist = JSON.parse(`"${m[2]}"`);
+    const key = `${title}|${artist}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    songs.push({ title, artist, album: "", sourceId: "" });
+  }
+  return songs;
+}
+
 export async function parseLink(link) {
   const platform = detectPlatform(link);
   if (platform === "netease") return parseNetease(link);
   if (platform === "qq") return parseQQ(link);
+  if (platform === "kugou") return parseKugou(link);
+  if (platform === "apple") return parseApple(link);
   if (platform === "spotify") {
     throw new Error("Spotify 歌单请用下方「导入到 Spotify」授权后迁移，或先导出为文件");
   }
-  throw new Error("暂时只支持网易云音乐和 QQ 音乐的公开歌单链接");
+  throw new Error("暂时只支持网易云、QQ 音乐、酷狗、Apple Music 的公开歌单链接");
 }
 
 // 从文本/文件内容解析歌曲列表，支持 "歌名 - 歌手"、CSV、JSON

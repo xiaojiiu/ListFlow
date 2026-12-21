@@ -1,5 +1,5 @@
 import { parseLink, parseTextContent } from "./parsers.js";
-import { toText, toCsv, toJson, download, spotifySearchUrl } from "./exporters.js";
+import { toText, toCsv, toJson, download, spotifySearchUrl, appleSearchUrl } from "./exporters.js";
 import { spotifyConfigured, handleSpotifyCallback, importToSpotify } from "./spotify.js";
 
 const $ = (id) => document.getElementById(id);
@@ -20,7 +20,8 @@ function render(playlist) {
       (s, i) => `<tr>
         <td>${i + 1}</td><td>${escapeHtml(s.title)}</td>
         <td>${escapeHtml(s.artist)}</td><td>${escapeHtml(s.album)}</td>
-        <td><a href="${spotifySearchUrl(s)}" target="_blank" rel="noopener">Spotify 搜</a></td>
+        <td><a href="${spotifySearchUrl(s)}" target="_blank" rel="noopener">Spotify</a>
+            <a href="${appleSearchUrl(s)}" target="_blank" rel="noopener">Apple</a></td>
       </tr>`,
     )
     .join("");
