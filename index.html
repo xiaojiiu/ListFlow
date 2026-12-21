@@ -4,20 +4,20 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>PlaylistPort · 歌单搬运工</title>
-<meta name="description" content="网易云音乐、QQ音乐、Spotify 歌单互导工具">
+<meta name="description" content="网易云音乐、QQ音乐、酷狗音乐、Apple Music、Spotify 歌单互导工具">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
   <h1>🎵 PlaylistPort</h1>
-  <p class="sub">歌单搬运工 · 网易云 / QQ音乐 / Spotify 互导</p>
+  <p class="sub">歌单搬运工 · 网易云 / QQ音乐 / 酷狗 / Apple Music / Spotify 互导</p>
 </header>
 
 <main>
   <section class="card">
     <h2>1. 导入歌单</h2>
     <div class="row">
-      <input id="linkInput" type="text" placeholder="粘贴网易云或 QQ 音乐的公开歌单链接…">
+      <input id="linkInput" type="text" placeholder="粘贴网易云 / QQ音乐 / 酷狗 / Apple Music 的公开歌单链接…">
       <button id="parseBtn">解析歌单</button>
     </div>
     <div class="row small">
@@ -51,7 +51,7 @@
       <button id="spotifyBtn" class="spotify">导入到 Spotify</button>
       <span class="hint">Spotify 导入需先在 js/config.js 填入你自己的 Client ID（见 README）</span>
     </div>
-    <p class="hint">迁移到网易云 / QQ 音乐：导出 TXT 后，在对应 App 的「导入歌单」里粘贴文本即可。</p>
+    <p class="hint">迁移到网易云 / QQ 音乐 / 酷狗：导出 TXT 后，在对应 App 的「导入歌单」里粘贴文本即可。Apple Music 无文本导入，可逐首点表格里的搜索链接添加。</p>
   </section>
 </main>
 
