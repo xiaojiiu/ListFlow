@@ -7,7 +7,7 @@
 > 开源、免注册的跨平台歌单互导工具，让歌单在 **网易云音乐 / QQ 音乐 / 酷狗音乐 / Apple Music / Spotify / 本地文件** 之间自由流动。
 
 🌐 **在线立即使用**：[**https://wode.xiao7.cyou/**](https://wode.xiao7.cyou/)
-💻 **Windows 独立桌面版（免安装 `.exe`）**：[**下载最新版 ListFlow.exe**](https://github.com/xiaojiiu/playlistport/releases/latest)
+💻 **Windows 独立桌面版（免安装 `.exe`）**：[**下载最新版 ListFlow.exe**](https://github.com/xiaojiiu/ListFlow/releases/latest)
 🧪 **在线自动化测试页**：[https://wode.xiao7.cyou/tests.html](https://wode.xiao7.cyou/tests.html)
 
 ---
@@ -56,7 +56,7 @@
 
 适合希望离线保存或在本地高速解析的用户，无需安装 Python 或浏览器插件：
 
-1. 前往 [**Releases 页面**](https://github.com/xiaojiiu/playlistport/releases/latest) 下载 `ListFlow.exe`。
+1. 前往 [**Releases 页面**](https://github.com/xiaojiiu/ListFlow/releases/latest) 下载 `ListFlow.exe`。
 2. 直接双击运行，应用会以原生 Edge WebView2 窗口打开，并自动启用内置本地代理（免外部代理依赖）。
 3. 如需开启 Spotify / Apple MusicKit / 网易云自建 API，可将 `listflow.config.example.json` 复制并重命名为 `listflow.config.json` 放在 `ListFlow.exe` 同目录中填入对应字段，无需重新打包。
 
