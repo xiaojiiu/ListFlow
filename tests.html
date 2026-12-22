@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ListFlow · 自动化测试</title>
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=13">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=14">
 <style>
   :root { --bg: #0f1115; --text: #e8eaf0; --border: #2a2e38; --pass-bg: #143524; --pass-fg: #5ce1a0; --fail-bg: #3d181c; --fail-fg: #ff7b7b; }
   :root[data-theme="light"] { --bg: #f4f6fb; --text: #0f172a; --border: #e2e8f0; --pass-bg: #dcfce7; --pass-fg: #15803d; --fail-bg: #fee2e2; --fail-fg: #dc2626; }
@@ -36,7 +36,7 @@ import {
   parseLink,
   splitArtistTitleFilename,
   extractAppleSongs,
-} from "./js/parsers.js?v=13";
+} from "./js/parsers.js?v=14";
 import {
   toCsv,
   toText,
@@ -45,11 +45,11 @@ import {
   kugouSearchUrl,
   splitTextChunks,
   platformSearchUrl,
-} from "./js/exporters.js?v=13";
-import { buildSpotifyQueries, savePendingPlaylist, consumePendingPlaylist } from "./js/spotify.js?v=13";
-import { buildAppleSearchTerms, buildApplePlaylistPayload } from "./js/apple.js?v=13";
-import { buildNeteaseSearchKeyword, saveNeteaseCookie, getSavedNeteaseCookie } from "./js/netease.js?v=13";
-import { resolveTheme, normalizeThemePref, applyTheme, getThemePref, THEME_STORAGE_KEY } from "./js/theme.js?v=13";
+} from "./js/exporters.js?v=14";
+import { buildSpotifyQueries, savePendingPlaylist, consumePendingPlaylist } from "./js/spotify.js?v=14";
+import { buildAppleSearchTerms, buildApplePlaylistPayload } from "./js/apple.js?v=14";
+import { buildNeteaseSearchKeyword, saveNeteaseCookie, getSavedNeteaseCookie } from "./js/netease.js?v=14";
+import { resolveTheme, normalizeThemePref, applyTheme, getThemePref, THEME_STORAGE_KEY } from "./js/theme.js?v=14";
 
 const resultsEl = document.getElementById("results");
 const summaryEl = document.getElementById("summary");
