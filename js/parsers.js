@@ -1,6 +1,6 @@
 // 歌单链接识别与各平台公开歌单解析
 // 统一歌曲结构: { title, artist, album, sourceId }
-import { PROXY_BASE_URL } from "./config.js?v=13";
+import { PROXY_BASE_URL } from "./config.js?v=14";
 
 const REQUEST_TIMEOUT_MS = 10000;
 const SHORT_LINK_RE =
@@ -251,8 +251,12 @@ export async function parseQQ(link) {
   // 优先走自建代理（自动注入 Referer: https://y.qq.com/）
   const custom = getProxyBase();
   if (custom) {
-    const res = await fetchWithTimeout(`${custom}/?url=${encodeURIComponent(`${apiBase}&format=json`)}`, {}, 15000);
-    if (res.ok) data = await res.json();
+    try {
+      const res = await fetchWithTimeout(`${custom}/?url=${encodeURIComponent(`${apiBase}&format=json`)}`, {}, 15000);
+      if (res.ok) data = await res.json();
+    } catch {
+      /* 自建代理不可用时继续尝试 JSONP 与公共代理 */
+    }
   }
 
   if (!data?.cdlist?.[0]?.songlist && typeof document !== "undefined") {
@@ -276,6 +280,7 @@ export async function parseQQ(link) {
           "请在 js/config.js 配置自建代理（见 worker/proxy.js），或先在 QQ 音乐导出文本后使用文件导入",
       );
     }
+    if (!data) throw new Error("无法连接 QQ 音乐接口（代理不可用或网络异常），请稍后重试");
     throw new Error("歌单不存在或不是公开歌单");
   }
 

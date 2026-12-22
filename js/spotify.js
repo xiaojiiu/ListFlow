@@ -1,5 +1,5 @@
 // Spotify 官方 API 导入（Authorization Code + PKCE，纯前端无需后端）
-import { SPOTIFY_CLIENT_ID } from "./config.js?v=13";
+import { SPOTIFY_CLIENT_ID } from "./config.js?v=14";
 
 const SCOPES = "playlist-modify-public playlist-modify-private";
 const TOKEN_KEY = "playlistport_spotify_token_v2";
@@ -175,7 +175,6 @@ export async function importToSpotify(playlist, onProgress) {
   }
 
   try {
-    const me = await api("/me");
     const uris = [];
     const missed = [];
 
@@ -190,7 +189,7 @@ export async function importToSpotify(playlist, onProgress) {
       return { matched: 0, missed, url: "" };
     }
 
-    const created = await api(`/users/${encodeURIComponent(me.id)}/playlists`, {
+    const created = await api("/me/playlists", {
       method: "POST",
       body: JSON.stringify({
         name: playlist.name || "ListFlow 歌单",
@@ -200,7 +199,7 @@ export async function importToSpotify(playlist, onProgress) {
     });
 
     for (let i = 0; i < uris.length; i += 100) {
-      await api(`/playlists/${created.id}/tracks`, {
+      await api(`/playlists/${created.id}/items`, {
         method: "POST",
         body: JSON.stringify({ uris: uris.slice(i, i + 100) }),
       });

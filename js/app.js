@@ -1,4 +1,4 @@
-import { parseLink, parseTextContent, detectPlatform, extractUrl } from "./parsers.js?v=13";
+import { parseLink, parseTextContent, detectPlatform, extractUrl } from "./parsers.js?v=14";
 import {
   toText,
   splitTextChunks,
@@ -10,28 +10,28 @@ import {
   appleSearchUrl,
   kugouSearchUrl,
   platformSearchUrl,
-} from "./exporters.js?v=13";
+} from "./exporters.js?v=14";
 import {
   spotifyConfigured,
   handleSpotifyCallback,
   importToSpotify,
   consumePendingPlaylist,
-} from "./spotify.js?v=13";
-import { appleConfigured, importToAppleMusic } from "./apple.js?v=13";
+} from "./spotify.js?v=14";
+import { appleConfigured, importToAppleMusic } from "./apple.js?v=14";
 import {
   neteaseApiConfigured,
   getSavedNeteaseCookie,
   createNeteaseQrLogin,
   checkNeteaseQrStatus,
   importToNeteaseApi,
-} from "./netease.js?v=13";
+} from "./netease.js?v=14";
 import {
   PLATFORMS,
   SOURCE_IDS,
   TARGET_IDS,
   getPlatformBySourceLabel,
-} from "./icons.js?v=13";
-import { initThemeSwitcher } from "./theme.js?v=13";
+} from "./icons.js?v=14";
+import { initThemeSwitcher } from "./theme.js?v=14";
 
 const $ = (id) => document.getElementById(id);
 let current = null;
@@ -159,7 +159,7 @@ function renderBatchCopy() {
   const holder = $("batchCopyButtons");
   const needsBatch =
     current &&
-    ["netease", "qq", "kugou"].includes(selectedTarget) &&
+    ["netease", "qq", "kugou", "apple"].includes(selectedTarget) &&
     current.songs.length > 200;
 
   if (!needsBatch) {
@@ -482,10 +482,12 @@ async function startNeteaseQrAndImport() {
   if (getSavedNeteaseCookie()) {
     try {
       await runApiImport("netease", $("neteaseApiBtn"), importToNeteaseApi);
-      return;
     } catch {
-      /* 若登录过期下面会重新拉起扫码 */
+      /* 错误提示已由 runApiImport 处理 */
     }
+    // 登录过期时 Cookie 会被清除，此时继续往下重新拉起扫码
+    if (getSavedNeteaseCookie()) return;
+    setStatus("网易云登录已过期，请重新扫码", "warn");
   }
 
   stopQrPolling();

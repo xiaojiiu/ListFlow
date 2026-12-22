@@ -1,6 +1,6 @@
 // Apple Music 官方 MusicKit JS v3 一键导入模块
 // 需在 js/config.js 中配置 APPLE_DEVELOPER_TOKEN（由 Apple Developer Program 签发）
-import { APPLE_DEVELOPER_TOKEN } from "./config.js?v=13";
+import { APPLE_DEVELOPER_TOKEN } from "./config.js?v=14";
 
 const MUSICKIT_CDN = "https://js-cdn.music.apple.com/musickit/v3/musickit.js";
 let sdkPromise = null;
